@@ -1,16 +1,25 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Android Studio
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+.idea/
+
+# Local SDK configuration
 local.properties
+
+# Native build outputs
+.externalNativeBuild/
+.cxx/
+
+# Generated files
+captures/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Private planning
 roadmap.md
