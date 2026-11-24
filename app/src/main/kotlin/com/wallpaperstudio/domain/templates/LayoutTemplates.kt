@@ -24,25 +24,64 @@ object LayoutTemplates {
       offsetAmount = 1f,
     )
 
-  // Collage-style layouts: fill the screen edge to edge with thin, even gaps.
-  private const val COLLAGE_GAP = 0.02f
-  private const val COLLAGE_EDGE = 0.01f // top/bottom margin ≈ the side gap on a tall phone
-  private val collage = GridSpec(gap = COLLAGE_GAP, marginTop = COLLAGE_EDGE, marginBottom = COLLAGE_EDGE, cornerRadius = 0.03f)
+  /** 2×2 photo top-left, two down the right, three along the bottom; edge to edge. 6 photos. */
+  val mosaic =
+    GridSpec(
+      rows = 3,
+      columns = 3,
+      gap = 0.02f,
+      marginTop = 0.01f,
+      marginBottom = 0.01f,
+      cornerRadius = 0.03f,
+      merges = listOf(MergeRegion(0, 1, 0, 1)),
+    )
 
-  /** Top and bottom halves. */
-  val halves = collage.copy(rows = 2, columns = 1)
+  /** Staggered bricks: two columns, every other one half a photo lower. 7 photos. */
+  val brick =
+    GridSpec(
+      rows = 4,
+      columns = 2,
+      gap = 0.025f,
+      marginTop = 0.04f,
+      marginBottom = 0.04f,
+      cornerRadius = 0.04f,
+      offsetAxis = OffsetAxis.COLUMNS,
+      offsetPattern = OffsetPattern.ALTERNATE,
+      offsetAmount = 0.5f,
+    )
 
-  /** Two by two. */
-  val grid = collage.copy(rows = 2, columns = 2)
+  /** Two tall rounded cards stepping down, with room for the clock above. 2 photos. */
+  val steps =
+    GridSpec(
+      rows = 3,
+      columns = 2,
+      gap = 0.04f,
+      marginTop = 0.14f,
+      marginBottom = 0.06f,
+      cornerRadius = 0.07f,
+      offsetAxis = OffsetAxis.COLUMNS,
+      offsetPattern = OffsetPattern.CASCADE,
+      offsetAmount = 1f,
+      merges = listOf(MergeRegion(0, 0, 0, 1), MergeRegion(1, 1, 0, 1)),
+    )
 
-  /** One large photo on top, two below. */
-  val feature = collage.copy(rows = 3, columns = 2, merges = listOf(MergeRegion(0, 1, 0, 1)))
-
-  /** One tall photo on the left, two stacked on the right. */
-  val side = collage.copy(rows = 2, columns = 2, merges = listOf(MergeRegion(0, 0, 0, 1)))
+  /** Three tall strips, the middle one shorter and centred. 3 photos. */
+  val trio =
+    GridSpec(
+      rows = 3,
+      columns = 3,
+      gap = 0.035f,
+      marginTop = 0.12f,
+      marginBottom = 0.08f,
+      cornerRadius = 0.06f,
+      offsetAxis = OffsetAxis.COLUMNS,
+      offsetPattern = OffsetPattern.ALTERNATE,
+      offsetAmount = 0.5f,
+      merges = listOf(MergeRegion(0, 0, 0, 2), MergeRegion(1, 1, 0, 1), MergeRegion(2, 2, 0, 2)),
+    )
 
   val builtIns: List<Pair<String, GridSpec>> =
-    listOf("Halves" to halves, "Grid" to grid, "Feature" to feature, "Side" to side, "Cascade" to cascade)
+    listOf("Mosaic" to mosaic, "Brick" to brick, "Steps" to steps, "Trio" to trio, "Cascade" to cascade)
 
   fun createProject(title: String, grid: GridSpec, canvas: CanvasSpec = CanvasSpec()): Project =
     Project(id = UUID.randomUUID().toString(), title = title, canvasSpec = canvas).withGrid(grid)

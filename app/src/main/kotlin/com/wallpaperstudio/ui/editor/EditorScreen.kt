@@ -63,7 +63,7 @@ import com.wallpaperstudio.ui.theme.AppIcons
 
 private enum class EditorMode(val label: String) {
   PHOTOS("Photos"),
-  LAYOUT("Layout"),
+  LAYOUT("Edit"),
 }
 
 @Composable

@@ -133,7 +133,7 @@ internal fun MainScreen(
     if (customLayouts.isEmpty()) {
       if (customLoaded) fullWidth {
         Text(
-          "Open any layout, change it in Layout mode and tap Save layout. Your layouts will appear here.",
+          "Open any layout, change it in Edit mode and tap Save. Your layouts will appear here.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

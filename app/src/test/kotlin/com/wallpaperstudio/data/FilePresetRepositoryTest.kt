@@ -15,12 +15,12 @@ class FilePresetRepositoryTest {
 
   @Test
   fun layoutsSurviveARestart() = runTest {
-    FilePresetRepository(file).save("Mine", LayoutTemplates.grid)
+    FilePresetRepository(file).save("Mine", LayoutTemplates.mosaic)
 
     val reopened = FilePresetRepository(file).presets.first()
 
     assertEquals(listOf("Mine"), reopened.map { it.name })
-    assertEquals(LayoutTemplates.grid, reopened.single().grid)
+    assertEquals(LayoutTemplates.mosaic, reopened.single().grid)
   }
 
   @Test
@@ -29,7 +29,7 @@ class FilePresetRepositoryTest {
     val repo = FilePresetRepository(file)
 
     assertTrue(repo.presets.first().isEmpty())
-    repo.save("New", LayoutTemplates.halves)
+    repo.save("New", LayoutTemplates.steps)
 
     val backup = dir.listFiles()!!.single { it.name.startsWith("presets.json.unreadable-") }
     assertEquals("{ not json", backup.readText())

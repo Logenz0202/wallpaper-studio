@@ -162,6 +162,17 @@ class GridLayoutTest {
   }
 
   @Test
+  fun builtIns_keepTheirJoinsAndFitOnScreen() {
+    val expectedPhotos = mapOf("Mosaic" to 6, "Brick" to 7, "Steps" to 2, "Trio" to 3, "Cascade" to 6)
+    com.wallpaperstudio.domain.templates.LayoutTemplates.builtIns.forEach { (name, grid) ->
+      assertEquals("$name joins", grid.merges.size, GridLayout.sanitize(grid).merges.size)
+      val f = frames(grid)
+      assertEquals("$name photos", expectedPhotos.getValue(name), f.size)
+      assertInsideCanvas(f)
+    }
+  }
+
+  @Test
   fun sanitize_dropsMergesThatNoLongerFit() {
     val grid = GridSpec(rows = 3, columns = 2, merges = listOf(MergeRegion(0, 1, 1, 2)))
     assertEquals(1, GridLayout.sanitize(grid).merges.size)
