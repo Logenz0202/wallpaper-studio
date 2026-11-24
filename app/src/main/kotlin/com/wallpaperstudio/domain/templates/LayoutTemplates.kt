@@ -24,18 +24,25 @@ object LayoutTemplates {
       offsetAmount = 1f,
     )
 
-  /** Every other column shifted by half a photo. */
-  val brick =
-    GridSpec(rows = 4, columns = 2, offsetAxis = OffsetAxis.COLUMNS, offsetPattern = OffsetPattern.ALTERNATE)
+  // Collage-style layouts: fill the screen edge to edge with thin, even gaps.
+  private const val COLLAGE_GAP = 0.02f
+  private const val COLLAGE_EDGE = 0.01f // top/bottom margin ≈ the side gap on a tall phone
+  private val collage = GridSpec(gap = COLLAGE_GAP, marginTop = COLLAGE_EDGE, marginBottom = COLLAGE_EDGE, cornerRadius = 0.03f)
+
+  /** Top and bottom halves. */
+  val halves = collage.copy(rows = 2, columns = 1)
+
+  /** Two by two. */
+  val grid = collage.copy(rows = 2, columns = 2)
 
   /** One large photo on top, two below. */
-  val hero = GridSpec(rows = 3, columns = 2, merges = listOf(MergeRegion(0, 1, 0, 1)))
+  val feature = collage.copy(rows = 3, columns = 2, merges = listOf(MergeRegion(0, 1, 0, 1)))
 
-  /** Three tall strips. */
-  val strips = GridSpec(rows = 1, columns = 3, marginTop = 0.10f, marginBottom = 0.10f)
+  /** One tall photo on the left, two stacked on the right. */
+  val side = collage.copy(rows = 2, columns = 2, merges = listOf(MergeRegion(0, 0, 0, 1)))
 
   val builtIns: List<Pair<String, GridSpec>> =
-    listOf("Cascade" to cascade, "Brick" to brick, "Hero" to hero, "Strips" to strips)
+    listOf("Cascade" to cascade, "Halves" to halves, "Grid" to grid, "Feature" to feature, "Side" to side)
 
   fun createProject(title: String, grid: GridSpec, canvas: CanvasSpec = CanvasSpec()): Project =
     Project(id = UUID.randomUUID().toString(), title = title, canvasSpec = canvas).withGrid(grid)

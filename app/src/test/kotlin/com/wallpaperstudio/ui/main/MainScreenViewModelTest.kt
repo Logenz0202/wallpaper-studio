@@ -45,7 +45,7 @@ class MainScreenViewModelTest {
   fun openingACustomLayout_linksTheProjectToIt() = runTest {
     val projects = InMemoryProjectRepository()
     val presets = InMemoryPresetRepository()
-    val saved = presets.save("Mine", LayoutTemplates.hero)
+    val saved = presets.save("Mine", LayoutTemplates.feature)
     val viewModel = MainScreenViewModel(projects, presets, CanvasSpec())
     val custom = (viewModel.uiState.first { it is MainScreenUiState.Success } as MainScreenUiState.Success).customLayouts.single()
 
