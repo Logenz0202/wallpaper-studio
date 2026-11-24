@@ -29,7 +29,7 @@ class FilePresetRepositoryTest {
     val repo = FilePresetRepository(file)
 
     assertTrue(repo.presets.first().isEmpty())
-    repo.save("New", LayoutTemplates.steps)
+    repo.save("New", LayoutTemplates.halves)
 
     val backup = dir.listFiles()!!.single { it.name.startsWith("presets.json.unreadable-") }
     assertEquals("{ not json", backup.readText())

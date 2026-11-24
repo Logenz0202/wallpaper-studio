@@ -163,7 +163,7 @@ class GridLayoutTest {
 
   @Test
   fun builtIns_keepTheirJoinsAndFitOnScreen() {
-    val expectedPhotos = mapOf("Mosaic" to 6, "Brick" to 7, "Steps" to 2, "Trio" to 3, "Cascade" to 6)
+    val expectedPhotos = mapOf("Halves" to 2, "Hero" to 3, "Star" to 7, "Mosaic" to 6, "Cascade" to 6)
     com.wallpaperstudio.domain.templates.LayoutTemplates.builtIns.forEach { (name, grid) ->
       assertEquals("$name joins", grid.merges.size, GridLayout.sanitize(grid).merges.size)
       val f = frames(grid)

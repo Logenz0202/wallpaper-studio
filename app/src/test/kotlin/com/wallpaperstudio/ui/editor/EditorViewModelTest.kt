@@ -95,7 +95,7 @@ class EditorViewModelTest {
 
   @Test
   fun updateSourceLayout_overwritesTheCustomLayoutItCameFrom() = runTest {
-    val custom = presets.save("Mine", LayoutTemplates.steps)
+    val custom = presets.save("Mine", LayoutTemplates.halves)
     val project = LayoutTemplates.createProject("Mine", custom.grid).copy(sourcePresetId = custom.id)
     val (_, viewModel) = editorFor(project)
 

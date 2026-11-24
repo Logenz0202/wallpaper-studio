@@ -24,6 +24,30 @@ object LayoutTemplates {
       offsetAmount = 1f,
     )
 
+  /** Two photos, one above the other. */
+  val halves = GridSpec(rows = 2, columns = 1, gap = 0.025f, marginTop = 0.02f, marginBottom = 0.02f, cornerRadius = 0.04f)
+
+  /** One big photo on top, two below. */
+  val hero = GridSpec(rows = 3, columns = 2, merges = listOf(MergeRegion(0, 1, 0, 1)))
+
+  /**
+   * Rows of 2, 3 and 2 photos: the outer rows are shifted half a photo, so six photos sit around
+   * the one in the middle. 7 photos.
+   */
+  val star =
+    GridSpec(
+      rows = 3,
+      columns = 3,
+      gap = 0.03f,
+      marginTop = 0.12f,
+      marginBottom = 0.10f,
+      cornerRadius = 0.05f,
+      offsetAxis = OffsetAxis.ROWS,
+      offsetPattern = OffsetPattern.ALTERNATE,
+      offsetAmount = 0.5f,
+      offsetReversed = true, // 1st and 3rd rows are the shorter ones
+    )
+
   /** 2×2 photo top-left, two down the right, three along the bottom; edge to edge. 6 photos. */
   val mosaic =
     GridSpec(
@@ -36,52 +60,8 @@ object LayoutTemplates {
       merges = listOf(MergeRegion(0, 1, 0, 1)),
     )
 
-  /** Staggered bricks: two columns, every other one half a photo lower. 7 photos. */
-  val brick =
-    GridSpec(
-      rows = 4,
-      columns = 2,
-      gap = 0.025f,
-      marginTop = 0.04f,
-      marginBottom = 0.04f,
-      cornerRadius = 0.04f,
-      offsetAxis = OffsetAxis.COLUMNS,
-      offsetPattern = OffsetPattern.ALTERNATE,
-      offsetAmount = 0.5f,
-    )
-
-  /** Two tall rounded cards stepping down, with room for the clock above. 2 photos. */
-  val steps =
-    GridSpec(
-      rows = 3,
-      columns = 2,
-      gap = 0.04f,
-      marginTop = 0.14f,
-      marginBottom = 0.06f,
-      cornerRadius = 0.07f,
-      offsetAxis = OffsetAxis.COLUMNS,
-      offsetPattern = OffsetPattern.CASCADE,
-      offsetAmount = 1f,
-      merges = listOf(MergeRegion(0, 0, 0, 1), MergeRegion(1, 1, 0, 1)),
-    )
-
-  /** Three tall strips, the middle one shorter and centred. 3 photos. */
-  val trio =
-    GridSpec(
-      rows = 3,
-      columns = 3,
-      gap = 0.035f,
-      marginTop = 0.12f,
-      marginBottom = 0.08f,
-      cornerRadius = 0.06f,
-      offsetAxis = OffsetAxis.COLUMNS,
-      offsetPattern = OffsetPattern.ALTERNATE,
-      offsetAmount = 0.5f,
-      merges = listOf(MergeRegion(0, 0, 0, 2), MergeRegion(1, 1, 0, 1), MergeRegion(2, 2, 0, 2)),
-    )
-
   val builtIns: List<Pair<String, GridSpec>> =
-    listOf("Mosaic" to mosaic, "Brick" to brick, "Steps" to steps, "Trio" to trio, "Cascade" to cascade)
+    listOf("Halves" to halves, "Hero" to hero, "Star" to star, "Mosaic" to mosaic, "Cascade" to cascade)
 
   fun createProject(title: String, grid: GridSpec, canvas: CanvasSpec = CanvasSpec()): Project =
     Project(id = UUID.randomUUID().toString(), title = title, canvasSpec = canvas).withGrid(grid)

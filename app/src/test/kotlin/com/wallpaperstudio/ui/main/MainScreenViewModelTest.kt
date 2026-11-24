@@ -44,14 +44,14 @@ class MainScreenViewModelTest {
   @Test
   fun cascadeIsTheLastBuiltIn() {
     val viewModel = MainScreenViewModel(InMemoryProjectRepository(), InMemoryPresetRepository(), CanvasSpec())
-    assertEquals(listOf("Mosaic", "Brick", "Steps", "Trio", "Cascade"), viewModel.builtIns.map { it.name })
+    assertEquals(listOf("Halves", "Hero", "Star", "Mosaic", "Cascade"), viewModel.builtIns.map { it.name })
   }
 
   @Test
   fun openingACustomLayout_linksTheProjectToIt() = runTest {
     val projects = InMemoryProjectRepository()
     val presets = InMemoryPresetRepository()
-    val saved = presets.save("Mine", LayoutTemplates.trio)
+    val saved = presets.save("Mine", LayoutTemplates.hero)
     val viewModel = MainScreenViewModel(projects, presets, CanvasSpec())
     val custom = (viewModel.uiState.first { it is MainScreenUiState.Success } as MainScreenUiState.Success).customLayouts.single()
 
