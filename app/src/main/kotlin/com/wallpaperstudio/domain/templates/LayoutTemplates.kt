@@ -1,207 +1,45 @@
 package com.wallpaperstudio.domain.templates
 
 import com.wallpaperstudio.core.model.CanvasSpec
-import com.wallpaperstudio.core.model.Frame
-import com.wallpaperstudio.core.model.NormalizedRect
+import com.wallpaperstudio.core.model.GridSpec
+import com.wallpaperstudio.core.model.MergeRegion
+import com.wallpaperstudio.core.model.OffsetAxis
+import com.wallpaperstudio.core.model.OffsetPattern
 import com.wallpaperstudio.core.model.Project
+import com.wallpaperstudio.domain.grid.withGrid
 import java.util.UUID
 
-/**
- * Pre-defined layout templates demonstrating grids, cascading offsets, and asymmetrical arrangements.
- */
+/** Built-in starting layouts. Every one is an ordinary editable grid. */
 object LayoutTemplates {
 
-    fun createBlankProject(title: String = "Blank Canvas", canvas: CanvasSpec = CanvasSpec()): Project {
-        return Project(
-            id = UUID.randomUUID().toString(),
-            canvasSpec = canvas,
-            title = title,
-            frames = emptyList()
-        )
-    }
+  /** Columns stepping diagonally down the screen, each one photo shorter than the grid. */
+  val cascade =
+    GridSpec(
+      rows = 3,
+      columns = 3,
+      marginTop = 0.20f,
+      marginBottom = 0.18f,
+      offsetAxis = OffsetAxis.COLUMNS,
+      offsetPattern = OffsetPattern.CASCADE,
+      offsetAmount = 1f,
+    )
 
-    /**
-     * Cascade: equal columns of stacked frames, each column starting lower than the one before,
-     * so the composition steps diagonally down the screen.
-     *
-     * Defaults produce 3 columns × 2 frames, top-left to bottom-right.
-     */
-    fun createCascade(
-        columns: Int = 3,
-        framesPerColumn: Int = 2,
-        margin: Float = 0.03f,
-        columnGap: Float = 0.03f,
-        rowGap: Float = 0.02f,
-        frameHeight: Float = 0.21f,
-        firstTop: Float = 0.20f,
-        columnStep: Float = 0.13f,
-        canvas: CanvasSpec = CanvasSpec(),
-    ): Project {
-        val colWidth = (1f - margin * 2f - columnGap * (columns - 1)) / columns
-        val frames = (0 until columns).flatMap { col ->
-            val left = margin + col * (colWidth + columnGap)
-            val columnTop = firstTop + col * columnStep
-            (0 until framesPerColumn).map { row ->
-                val top = columnTop + row * (frameHeight + rowGap)
-                Frame(
-                    id = "c${col}_r${row}",
-                    bounds = NormalizedRect(left, top, left + colWidth, top + frameHeight),
-                    cornerRadiusNormalized = 0.045f
-                )
-            }
-        }
+  /** Every other column shifted by half a photo. */
+  val brick =
+    GridSpec(rows = 4, columns = 2, offsetAxis = OffsetAxis.COLUMNS, offsetPattern = OffsetPattern.ALTERNATE)
 
-        return Project(
-            id = UUID.randomUUID().toString(),
-            canvasSpec = canvas,
-            title = "Cascade",
-            frames = frames
-        )
-    }
+  /** One large photo on top, two below. */
+  val hero = GridSpec(rows = 3, columns = 2, merges = listOf(MergeRegion(0, 1, 0, 1)))
 
-    /**
-     * Staggered Layout: two offset columns.
-     */
-    fun createCascadingStaggered(
-        margin: Float = 0.04f,
-        spacing: Float = 0.02f,
-        canvas: CanvasSpec = CanvasSpec(),
-    ): Project {
-        val colWidth = (1f - (margin * 2f) - spacing) / 2f
-        val frameHeight = 0.40f
+  /** Three tall strips. */
+  val strips = GridSpec(rows = 1, columns = 3, marginTop = 0.10f, marginBottom = 0.10f)
 
-        val frames = listOf(
-            // Column 1, item 1 (starts higher)
-            Frame(
-                id = "col1_top",
-                bounds = NormalizedRect(
-                    left = margin,
-                    top = margin + 0.04f,
-                    right = margin + colWidth,
-                    bottom = margin + 0.04f + frameHeight
-                )
-            ),
-            // Column 1, item 2
-            Frame(
-                id = "col1_bottom",
-                bounds = NormalizedRect(
-                    left = margin,
-                    top = margin + 0.04f + frameHeight + spacing,
-                    right = margin + colWidth,
-                    bottom = margin + 0.04f + (frameHeight * 2f) + spacing
-                )
-            ),
-            // Column 2, item 1 (staggered down)
-            Frame(
-                id = "col2_top",
-                bounds = NormalizedRect(
-                    left = margin + colWidth + spacing,
-                    top = margin + 0.12f,
-                    right = 1f - margin,
-                    bottom = margin + 0.12f + frameHeight
-                )
-            ),
-            // Column 2, item 2
-            Frame(
-                id = "col2_bottom",
-                bounds = NormalizedRect(
-                    left = margin + colWidth + spacing,
-                    top = margin + 0.12f + frameHeight + spacing,
-                    right = 1f - margin,
-                    bottom = margin + 0.12f + (frameHeight * 2f) + spacing
-                )
-            )
-        )
+  val builtIns: List<Pair<String, GridSpec>> =
+    listOf("Cascade" to cascade, "Brick" to brick, "Hero" to hero, "Strips" to strips)
 
-        return Project(
-            id = UUID.randomUUID().toString(),
-            canvasSpec = canvas,
-            title = "Staggered",
-            frames = frames
-        )
-    }
+  fun createProject(title: String, grid: GridSpec, canvas: CanvasSpec = CanvasSpec()): Project =
+    Project(id = UUID.randomUUID().toString(), title = title, canvasSpec = canvas).withGrid(grid)
 
-    /**
-     * Asymmetrical Hero Layout: Large upper-center feature with lower strips.
-     */
-    fun createAsymmetricalHero(
-        margin: Float = 0.04f,
-        spacing: Float = 0.02f,
-        canvas: CanvasSpec = CanvasSpec(),
-    ): Project {
-        val heroHeight = 0.52f
-        val bottomHeight = 0.32f
-        val halfWidth = (1f - (margin * 2f) - spacing) / 2f
-
-        val frames = listOf(
-            // Hero top frame
-            Frame(
-                id = "hero",
-                bounds = NormalizedRect(
-                    left = margin,
-                    top = margin + 0.05f,
-                    right = 1f - margin,
-                    bottom = margin + 0.05f + heroHeight
-                )
-            ),
-            // Bottom left
-            Frame(
-                id = "bottom_left",
-                bounds = NormalizedRect(
-                    left = margin,
-                    top = margin + 0.05f + heroHeight + spacing,
-                    right = margin + halfWidth,
-                    bottom = margin + 0.05f + heroHeight + spacing + bottomHeight
-                )
-            ),
-            // Bottom right
-            Frame(
-                id = "bottom_right",
-                bounds = NormalizedRect(
-                    left = margin + halfWidth + spacing,
-                    top = margin + 0.05f + heroHeight + spacing,
-                    right = 1f - margin,
-                    bottom = margin + 0.05f + heroHeight + spacing + bottomHeight
-                )
-            )
-        )
-
-        return Project(
-            id = UUID.randomUUID().toString(),
-            canvasSpec = canvas,
-            title = "Hero",
-            frames = frames
-        )
-    }
-
-    /**
-     * 3-Strip Vertical Panorama Layout.
-     */
-    fun createVerticalStrips(
-        margin: Float = 0.04f,
-        spacing: Float = 0.02f,
-        canvas: CanvasSpec = CanvasSpec(),
-    ): Project {
-        val stripWidth = (1f - (margin * 2f) - (spacing * 2f)) / 3f
-
-        val frames = (0 until 3).map { index ->
-            val left = margin + index * (stripWidth + spacing)
-            Frame(
-                id = "strip_$index",
-                bounds = NormalizedRect(
-                    left = left,
-                    top = 0.10f,
-                    right = left + stripWidth,
-                    bottom = 0.90f
-                )
-            )
-        }
-
-        return Project(
-            id = UUID.randomUUID().toString(),
-            canvasSpec = canvas,
-            title = "Strips",
-            frames = frames
-        )
-    }
+  fun createBuiltIns(canvas: CanvasSpec = CanvasSpec()): List<Project> =
+    builtIns.map { (title, grid) -> createProject(title, grid, canvas) }
 }

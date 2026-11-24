@@ -16,7 +16,7 @@ import com.wallpaperstudio.ui.theme.WallpaperStudioTheme
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    AppGraph.init(DeviceScreen.canvasSpec(this))
+    AppGraph.init(this, DeviceScreen.canvasSpec(this))
 
     // Dark-only UI: always light system-bar icons on transparent bars.
     enableEdgeToEdge(

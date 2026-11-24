@@ -2,9 +2,12 @@ package com.wallpaperstudio.ui.editor
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wallpaperstudio.core.model.GridSpec
 import com.wallpaperstudio.core.model.PhotoTransform
 import com.wallpaperstudio.core.model.Project
+import com.wallpaperstudio.data.PresetRepository
 import com.wallpaperstudio.data.ProjectRepository
+import com.wallpaperstudio.domain.grid.withGrid
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -15,6 +18,7 @@ import kotlinx.coroutines.launch
 class EditorViewModel(
   private val projectId: String,
   private val repository: ProjectRepository,
+  private val presets: PresetRepository,
 ) : ViewModel() {
 
   val uiState: StateFlow<EditorUiState> =
@@ -29,11 +33,19 @@ class EditorViewModel(
 
   fun clearPhoto(frameId: String) = update { it.withoutPhoto(frameId) }
 
-  private fun update(transform: (Project) -> Project) {
+  /** Edit the layout; frames are regenerated and photos stay in cells that still exist. */
+  fun updateGrid(transform: (GridSpec) -> GridSpec) = update { it.withGrid(transform(it.grid ?: GridSpec())) }
+
+  /** Save the current layout (never its photos) as a reusable preset. */
+  fun saveAsPreset(name: String) {
     viewModelScope.launch {
-      val current = repository.getProject(projectId).first() ?: return@launch
-      repository.saveProject(transform(current))
+      val grid = repository.getProject(projectId).first()?.grid ?: return@launch
+      presets.save(name, grid)
     }
+  }
+
+  private fun update(transform: (Project) -> Project) {
+    viewModelScope.launch { repository.updateProject(projectId, transform) }
   }
 }
 

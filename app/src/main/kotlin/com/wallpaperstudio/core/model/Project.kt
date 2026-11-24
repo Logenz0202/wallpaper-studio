@@ -12,6 +12,8 @@ data class Project(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val canvasSpec: CanvasSpec = CanvasSpec(),
+    /** The editable layout the [frames] are generated from (null for hand-placed frames). */
+    val grid: GridSpec? = null,
     val frames: List<Frame> = emptyList(),
     val photos: Map<String, PhotoTransform> = emptyMap() // Map of frameId -> PhotoTransform
 ) {

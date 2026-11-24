@@ -10,3 +10,4 @@ val FrameEmpty = Color(0xFF26262B) // empty frame fill
 val Hairline = Color(0xFF2C2C31) // 1dp outlines
 val Snow = Color(0xFFEDEDEF) // primary text / accent
 val Mist = Color(0xFF8E8E96) // secondary text, icons
+val FrameSelected = Color(0xFF3A3A41) // selected frame fill in layout mode

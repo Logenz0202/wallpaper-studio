@@ -27,6 +27,7 @@ import com.wallpaperstudio.core.model.Frame
 import com.wallpaperstudio.core.model.PhotoTransform
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.ui.theme.AppIcons
+import com.wallpaperstudio.ui.theme.FrameSelected
 
 /**
  * Renders a [Project] composition at whatever size it is given, preserving the canvas aspect ratio.
@@ -34,7 +35,9 @@ import com.wallpaperstudio.ui.theme.AppIcons
  * Frame geometry is normalized (0..1) against the canvas, so the same project renders identically
  * as a gallery thumbnail and in the full editor.
  *
- * @param interactive When true, frames show an empty-state prompt and respond to taps.
+ * @param interactive When true, frames respond to taps.
+ * @param showAddHints Show a "+" in empty frames (photo editing); off while editing the layout.
+ * @param selectedFrameIds Frames drawn as selected (layout editing).
  */
 @Composable
 fun WallpaperCanvas(
@@ -43,6 +46,8 @@ fun WallpaperCanvas(
   interactive: Boolean = false,
   onFrameClick: (Frame) -> Unit = {},
   onFrameLongClick: (Frame) -> Unit = {},
+  showAddHints: Boolean = interactive,
+  selectedFrameIds: Set<String> = emptySet(),
 ) {
   val spec = project.canvasSpec
   BoxWithConstraints(
@@ -71,6 +76,8 @@ fun WallpaperCanvas(
             canvasWidth = canvasWidth,
             canvasHeight = canvasHeight,
             interactive = interactive,
+            showAddHint = showAddHints,
+            selected = frame.id in selectedFrameIds,
             onClick = { onFrameClick(frame) },
             onLongClick = { onFrameLongClick(frame) },
           )
@@ -90,6 +97,8 @@ private fun FrameView(
   canvasWidth: Dp,
   canvasHeight: Dp,
   interactive: Boolean,
+  showAddHint: Boolean,
+  selected: Boolean,
   onClick: () -> Unit,
   onLongClick: () -> Unit,
 ) {
@@ -102,9 +111,14 @@ private fun FrameView(
       .size(width = canvasWidth * b.width, height = canvasHeight * b.height)
       .graphicsLayer { rotationZ = frame.rotationDegrees }
       .clip(shape)
-      .background(MaterialTheme.colorScheme.surfaceVariant)
+      .background(
+        if (selected) FrameSelected
+        else MaterialTheme.colorScheme.surfaceVariant
+      )
 
-  if (frame.borderWidth > 0f) {
+  if (selected) {
+    frameModifier = frameModifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
+  } else if (frame.borderWidth > 0f) {
     frameModifier = frameModifier.border(frame.borderWidth.dp, Color(frame.borderColor), shape)
   }
   if (interactive) {
@@ -127,7 +141,7 @@ private fun FrameView(
             rotationZ = photo.rotationDegrees
           },
       )
-    } else if (interactive) {
+    } else if (showAddHint) {
       Icon(
         imageVector = AppIcons.Add,
         contentDescription = "Add photo",

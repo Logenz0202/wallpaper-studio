@@ -24,5 +24,4 @@ class MainScreenTest {
   }
 }
 
-private val FAKE_PROJECTS =
-  listOf(LayoutTemplates.createCascadingStaggered(), LayoutTemplates.createVerticalStrips())
+private val FAKE_PROJECTS = LayoutTemplates.createBuiltIns()

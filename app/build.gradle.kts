@@ -82,6 +82,9 @@ dependencies {
   implementation(libs.androidx.navigation3.runtime)
   implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 
+  // Serialization (saved presets)
+  implementation(libs.kotlinx.serialization.json)
+
   // Image Loading (Coil 3)
   implementation(libs.coil.compose)
   implementation(libs.coil.network.okhttp)

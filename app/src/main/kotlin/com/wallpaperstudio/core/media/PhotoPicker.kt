@@ -22,8 +22,8 @@ class FramePhotoPickerState(
 /**
  * Remember a photo picker launcher specifically for wallpaper frames.
  *
- * Automatically takes persistable URI permission so the chosen image remains
- * readable across app launches and device reboots.
+ * Photos are only referenced for the current session: the app keeps no copies, thumbnails or
+ * long-lived permissions. They're picked again each time a wallpaper is made.
  *
  * @param onPhotoAssigned Callback invoked with the target frame ID and the selected image URI.
  */
@@ -39,7 +39,6 @@ fun rememberFramePhotoPicker(
     ) { uri: Uri? ->
         val frameId = targetFrameId.value
         if (uri != null && frameId != null) {
-            MediaManager.takePersistableUriPermission(context, uri)
             onPhotoAssigned(frameId, uri)
         }
         targetFrameId.value = null
