@@ -1,12 +1,17 @@
 package com.wallpaperstudio
 
 import android.content.Context
+import com.wallpaperstudio.core.export.GalleryWallpaperExporter
+import com.wallpaperstudio.core.export.WallpaperExporter
 import com.wallpaperstudio.core.model.CanvasSpec
 import com.wallpaperstudio.data.FilePresetRepository
 import com.wallpaperstudio.data.InMemoryProjectRepository
 import com.wallpaperstudio.data.PresetRepository
 import com.wallpaperstudio.data.ProjectRepository
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Minimal manual DI: app-wide singletons shared across screens. */
 object AppGraph {
@@ -21,7 +26,12 @@ object AppGraph {
     this.deviceCanvas = deviceCanvas
   }
 
-  val projectRepository: ProjectRepository by lazy { InMemoryProjectRepository(deviceCanvas) }
+  val projectRepository: ProjectRepository by lazy { InMemoryProjectRepository() }
+
+  val exporter: WallpaperExporter by lazy { GalleryWallpaperExporter(appContext) }
+
+  /** For work that must outlive a screen, e.g. discarding a closed editor's working copy. */
+  val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
   val presetRepository: PresetRepository by lazy {
     FilePresetRepository(File(appContext.filesDir, "presets.json"))

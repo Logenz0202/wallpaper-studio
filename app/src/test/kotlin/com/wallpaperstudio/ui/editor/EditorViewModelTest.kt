@@ -1,10 +1,16 @@
 package com.wallpaperstudio.ui.editor
 
+import com.wallpaperstudio.core.export.WallpaperExporter
+import com.wallpaperstudio.core.model.OffsetAxis
+import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.data.InMemoryPresetRepository
 import com.wallpaperstudio.data.InMemoryProjectRepository
+import com.wallpaperstudio.domain.templates.LayoutTemplates
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -12,6 +18,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -21,12 +28,21 @@ class EditorViewModelTest {
 
   @After fun tearDown() = Dispatchers.resetMain()
 
+  private val repo = InMemoryProjectRepository()
+  private val presets = InMemoryPresetRepository()
+
+  private suspend fun TestScope.editorFor(
+    project: Project = LayoutTemplates.createProject("Cascade", LayoutTemplates.cascade),
+    exporter: WallpaperExporter = WallpaperExporter { error("not used") },
+  ): Pair<Project, EditorViewModel> {
+    repo.saveProject(project)
+    return project to EditorViewModel(project.id, repo, presets, exporter, CoroutineScope(Dispatchers.Main))
+  }
+
   @Test
   fun assignAndClearPhoto_keepsFrameGeometry() = runTest {
-    val repo = InMemoryProjectRepository()
-    val original = repo.projects.first().first()
+    val (original, viewModel) = editorFor()
     val frameId = original.frames.first().id
-    val viewModel = EditorViewModel(original.id, repo, InMemoryPresetRepository())
 
     viewModel.assignPhoto(frameId, "content://media/photo/1")
     val withPhoto = repo.getProject(original.id).first()!!
@@ -41,27 +57,57 @@ class EditorViewModelTest {
 
   @Test
   fun updateGrid_regeneratesFrames() = runTest {
-    val repo = InMemoryProjectRepository()
-    val original = repo.projects.first().first()
-    val viewModel = EditorViewModel(original.id, repo, InMemoryPresetRepository())
+    val (original, viewModel) = editorFor()
 
-    viewModel.updateGrid { it.copy(rows = 4, columns = 4, offsetAxis = com.wallpaperstudio.core.model.OffsetAxis.NONE) }
+    viewModel.updateGrid { it.copy(rows = 4, columns = 4, offsetAxis = OffsetAxis.NONE) }
 
     assertEquals(16, repo.getProject(original.id).first()!!.frames.size)
   }
 
   @Test
-  fun saveAsPreset_storesTheCurrentLayout() = runTest {
-    val repo = InMemoryProjectRepository()
-    val presets = InMemoryPresetRepository()
-    val original = repo.projects.first().first()
-    val viewModel = EditorViewModel(original.id, repo, presets)
+  fun saveAsNewLayout_storesLayoutOnly_andLinksTheProjectToIt() = runTest {
+    val (original, viewModel) = editorFor()
     viewModel.assignPhoto(original.frames.first().id, "content://media/photo/1")
     viewModel.updateGrid { it.copy(rows = 2) }
-    viewModel.saveAsPreset("Mine")
+
+    viewModel.saveAsNewLayout("Mine")
 
     val saved = presets.presets.first().single()
     assertEquals("Mine", saved.name)
     assertEquals(2, saved.grid.rows)
+    assertEquals(saved.id, repo.getProject(original.id).first()!!.sourcePresetId)
+  }
+
+  @Test
+  fun updateSourceLayout_overwritesTheCustomLayoutItCameFrom() = runTest {
+    val custom = presets.save("Mine", LayoutTemplates.strips)
+    val project = LayoutTemplates.createProject("Mine", custom.grid).copy(sourcePresetId = custom.id)
+    val (_, viewModel) = editorFor(project)
+
+    viewModel.updateGrid { it.copy(columns = 5) }
+    viewModel.updateSourceLayout()
+
+    assertEquals(5, presets.presets.first().single().grid.columns)
+  }
+
+  @Test
+  fun export_reportsFailures_andCanBeDismissed() = runTest {
+    val (_, viewModel) = editorFor(exporter = { error("disk full") })
+
+    viewModel.export()
+    assertEquals(ExportState.Failed("disk full"), viewModel.exportState.value)
+
+    viewModel.dismissExportResult()
+    assertEquals(ExportState.Idle, viewModel.exportState.value)
+  }
+
+  @Test
+  fun closingTheEditor_discardsTheWorkingCopy() = runTest {
+    val (original, viewModel) = editorFor()
+    val clear = viewModel.javaClass.superclass.getDeclaredMethod("onCleared").apply { isAccessible = true }
+
+    clear.invoke(viewModel)
+
+    assertTrue(repo.getProject(original.id).first() == null)
   }
 }

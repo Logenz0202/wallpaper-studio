@@ -14,6 +14,8 @@ data class Project(
     val canvasSpec: CanvasSpec = CanvasSpec(),
     /** The editable layout the [frames] are generated from (null for hand-placed frames). */
     val grid: GridSpec? = null,
+    /** The custom layout this project was started from, so edits can be saved back to it. */
+    val sourcePresetId: String? = null,
     val frames: List<Frame> = emptyList(),
     val photos: Map<String, PhotoTransform> = emptyMap() // Map of frameId -> PhotoTransform
 ) {

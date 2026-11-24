@@ -13,15 +13,21 @@ class MainScreenTest {
 
   @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
+  private val builtIns =
+    LayoutTemplates.builtIns.map { (name, grid) -> LayoutPreview(name, grid, LayoutTemplates.createProject(name, grid)) }
+
   @Before
   fun setup() {
-    composeTestRule.setContent { MainScreen(FAKE_PROJECTS) }
+    composeTestRule.setContent { MainScreen(builtIns = builtIns, customLayouts = emptyList()) }
   }
 
   @Test
-  fun projectTitles_areDisplayed() {
-    FAKE_PROJECTS.forEach { composeTestRule.onNodeWithText(it.title).assertExists() }
+  fun builtInLayouts_areDisplayed() {
+    composeTestRule.onNodeWithText("Cascade").assertExists()
+  }
+
+  @Test
+  fun emptyCustomSection_explainsHowToAddLayouts() {
+    composeTestRule.onNodeWithText("Custom layouts").assertExists()
   }
 }
-
-private val FAKE_PROJECTS = LayoutTemplates.createBuiltIns()

@@ -74,7 +74,7 @@ internal fun LayoutPanel(
         TabLabel(t.label, selected = t == tab, onClick = { tab = t })
       }
       Spacer(Modifier.weight(1f))
-      TextButton(onClick = onSavePreset) { Text("Save preset") }
+      TextButton(onClick = onSavePreset) { Text("Save layout") }
     }
 
     // Fixed height: the canvas above must not jump around while cells are being tapped.

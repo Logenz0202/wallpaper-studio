@@ -1,8 +1,6 @@
 package com.wallpaperstudio.data
 
-import com.wallpaperstudio.core.model.CanvasSpec
 import com.wallpaperstudio.core.model.Project
-import com.wallpaperstudio.domain.templates.LayoutTemplates
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,14 +18,11 @@ interface ProjectRepository {
 }
 
 /**
- * In-memory repository with pre-seeded template projects sized to [canvas]
- * (normally the device's own screen). Can be swapped with Room or DataStore persistence.
+ * Working copies of wallpapers being edited. Kept in memory only: the app stores layouts, never
+ * photos, so a project is discarded once its editor closes.
  */
-class InMemoryProjectRepository(canvas: CanvasSpec = CanvasSpec()) : ProjectRepository {
-    private val _projects = MutableStateFlow<Map<String, Project>>(
-        LayoutTemplates.createBuiltIns(canvas)
-        .associateBy { it.id }
-    )
+class InMemoryProjectRepository : ProjectRepository {
+    private val _projects = MutableStateFlow<Map<String, Project>>(emptyMap())
 
     override val projects: Flow<List<Project>> = _projects.asStateFlow().map { it.values.toList() }
 

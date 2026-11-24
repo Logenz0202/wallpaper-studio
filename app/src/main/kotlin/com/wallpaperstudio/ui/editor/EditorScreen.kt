@@ -1,5 +1,16 @@
 package com.wallpaperstudio.ui.editor
 
+import com.wallpaperstudio.core.model.GridPreset
+import androidx.core.content.ContextCompat
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.content.pm.PackageManager
+import android.Manifest
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,13 +68,49 @@ fun EditorScreen(
   onBack: () -> Unit,
   viewModel: EditorViewModel =
     viewModel(key = projectId) {
-      EditorViewModel(projectId, AppGraph.projectRepository, AppGraph.presetRepository)
+      EditorViewModel(
+        projectId,
+        AppGraph.projectRepository,
+        AppGraph.presetRepository,
+        AppGraph.exporter,
+        AppGraph.appScope,
+      )
     },
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val exportState by viewModel.exportState.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val picker =
     rememberFramePhotoPicker { frameId, uri -> viewModel.assignPhoto(frameId, uri.toString()) }
+
+  // Android 9 and older need storage permission to write to Pictures.
+  val storagePermission =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      if (granted) viewModel.export()
+      else Toast.makeText(context, "Storage permission is needed to save the wallpaper", Toast.LENGTH_LONG).show()
+    }
+  val startExport = {
+    val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+    val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
+    if (legacy && ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+      storagePermission.launch(permission)
+    } else {
+      viewModel.export()
+    }
+  }
+  LaunchedEffect(exportState) {
+    when (val s = exportState) {
+      is ExportState.Done -> {
+        Toast.makeText(context, "Saved to Pictures/Wallpaper Studio", Toast.LENGTH_SHORT).show()
+        viewModel.dismissExportResult()
+      }
+      is ExportState.Failed -> {
+        Toast.makeText(context, "Export failed: ${s.message}", Toast.LENGTH_LONG).show()
+        viewModel.dismissExportResult()
+      }
+      else -> Unit
+    }
+  }
 
   when (val state = uiState) {
     EditorUiState.Loading ->
@@ -77,13 +124,20 @@ fun EditorScreen(
     is EditorUiState.Ready ->
       EditorContent(
         project = state.project,
+        source = state.source,
+        exporting = exportState is ExportState.Working,
         onBack = onBack,
         onPickPhoto = { frameId -> picker.pickPhotoForFrame(frameId) },
         onRemovePhoto = { frameId -> viewModel.clearPhoto(frameId) },
         onGridChange = viewModel::updateGrid,
-        onSavePreset = { name ->
-          viewModel.saveAsPreset(name)
-          Toast.makeText(context, "Preset \"$name\" saved", Toast.LENGTH_SHORT).show()
+        onExport = startExport,
+        onSaveNew = { name ->
+          viewModel.saveAsNewLayout(name)
+          Toast.makeText(context, "Saved \"$name\" to custom layouts", Toast.LENGTH_SHORT).show()
+        },
+        onUpdateSource = {
+          viewModel.updateSourceLayout()
+          Toast.makeText(context, "Layout updated", Toast.LENGTH_SHORT).show()
         },
       )
   }
@@ -92,15 +146,21 @@ fun EditorScreen(
 @Composable
 private fun EditorContent(
   project: Project,
+  source: GridPreset?,
+  exporting: Boolean,
   onBack: () -> Unit,
   onPickPhoto: (frameId: String) -> Unit,
   onRemovePhoto: (frameId: String) -> Unit,
   onGridChange: ((GridSpec) -> GridSpec) -> Unit,
-  onSavePreset: (name: String) -> Unit,
+  onExport: () -> Unit,
+  onSaveNew: (name: String) -> Unit,
+  onUpdateSource: () -> Unit,
 ) {
   var mode by rememberSaveable { mutableStateOf(EditorMode.PHOTOS) }
   var rawSelection by remember { mutableStateOf(emptySet<String>()) }
   var showSaveDialog by remember { mutableStateOf(false) }
+  var confirmEmptyExport by remember { mutableStateOf(false) }
+  val emptyFrames = project.frames.count { project.photoForFrame(it.id) == null }
   val grid = project.grid
   // Layout edits regenerate frames; keep only selected frames that still exist.
   val frameIds = project.frames.mapTo(HashSet()) { it.id }
@@ -160,27 +220,72 @@ private fun EditorContent(
         modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
       )
     } else {
-      Text(
-        text = if (project.photos.isEmpty()) "Tap a frame to add a photo" else "Tap to replace · Hold to remove",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
+      Row(
         modifier =
           Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(top = 4.dp, bottom = 16.dp),
-      )
+            .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = if (project.photos.isEmpty()) "Tap a frame to add a photo" else "Tap to replace · Hold to remove",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.weight(1f),
+        )
+        Button(
+          onClick = { if (emptyFrames > 0) confirmEmptyExport = true else onExport() },
+          enabled = project.photos.isNotEmpty() && !exporting,
+        ) {
+          if (exporting) {
+            CircularProgressIndicator(
+              strokeWidth = 2.dp,
+              modifier = Modifier.size(16.dp),
+              color = MaterialTheme.colorScheme.onPrimary,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Exporting")
+          } else {
+            Text("Export")
+          }
+        }
+      }
     }
   }
 
   if (showSaveDialog) {
-    SavePresetDialog(
+    SaveLayoutDialog(
       initialName = project.title,
+      source = source,
       onDismiss = { showSaveDialog = false },
-      onSave = { name ->
+      onSaveNew = { name ->
         showSaveDialog = false
-        onSavePreset(name)
+        onSaveNew(name)
       },
+      onUpdate = {
+        showSaveDialog = false
+        onUpdateSource()
+      },
+    )
+  }
+
+  if (confirmEmptyExport) {
+    AlertDialog(
+      onDismissRequest = { confirmEmptyExport = false },
+      containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+      title = { Text(if (emptyFrames == 1) "1 frame is empty" else "$emptyFrames frames are empty") },
+      text = { Text("Empty frames are left out and show the background. Export anyway?") },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            confirmEmptyExport = false
+            onExport()
+          }
+        ) {
+          Text("Export")
+        }
+      },
+      dismissButton = { TextButton(onClick = { confirmEmptyExport = false }) { Text("Cancel") } },
     )
   }
 }
@@ -211,12 +316,18 @@ private fun ModeSwitch(mode: EditorMode, onChange: (EditorMode) -> Unit) {
 }
 
 @Composable
-private fun SavePresetDialog(initialName: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-  var name by rememberSaveable { mutableStateOf(initialName) }
+private fun SaveLayoutDialog(
+  initialName: String,
+  source: GridPreset?,
+  onDismiss: () -> Unit,
+  onSaveNew: (String) -> Unit,
+  onUpdate: () -> Unit,
+) {
+  var name by rememberSaveable { mutableStateOf(if (source != null) "${source.name} copy" else initialName) }
   AlertDialog(
     onDismissRequest = onDismiss,
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    title = { Text("Save as preset") },
+    title = { Text("Save layout") },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -224,11 +335,23 @@ private fun SavePresetDialog(initialName: String, onDismiss: () -> Unit, onSave:
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (source != null) {
+          OutlinedButton(onClick = onUpdate, modifier = Modifier.fillMaxWidth()) {
+            Text("Update \"${source.name}\"", maxLines = 1, overflow = TextOverflow.Ellipsis)
+          }
+          Text(
+            "or save as a new layout:",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
         OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") })
       }
     },
     confirmButton = {
-      TextButton(onClick = { onSave(name.trim()) }, enabled = name.isNotBlank()) { Text("Save") }
+      TextButton(onClick = { onSaveNew(name.trim()) }, enabled = name.isNotBlank()) {
+        Text(if (source != null) "Save new" else "Save")
+      }
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
   )

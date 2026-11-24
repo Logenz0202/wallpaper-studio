@@ -20,6 +20,9 @@ interface PresetRepository {
 
   suspend fun save(name: String, grid: GridSpec): GridPreset
 
+  /** Replace the layout of an existing preset (keeps its name). */
+  suspend fun update(id: String, grid: GridSpec)
+
   suspend fun delete(id: String)
 }
 
@@ -33,13 +36,17 @@ class FilePresetRepository(private val file: File) : PresetRepository {
 
   override suspend fun save(name: String, grid: GridSpec): GridPreset {
     val preset = GridPreset(id = UUID.randomUUID().toString(), name = name.trim(), grid = grid)
-    update { it + preset }
+    edit { it + preset }
     return preset
   }
 
-  override suspend fun delete(id: String) = update { list -> list.filterNot { it.id == id } }
+  override suspend fun update(id: String, grid: GridSpec) = edit { list ->
+    list.map { if (it.id == id) it.copy(grid = grid) else it }
+  }
 
-  private suspend fun update(transform: (List<GridPreset>) -> List<GridPreset>) {
+  override suspend fun delete(id: String) = edit { list -> list.filterNot { it.id == id } }
+
+  private suspend fun edit(transform: (List<GridPreset>) -> List<GridPreset>) {
     ensureLoaded()
     mutex.withLock {
       val next = transform(state.value.orEmpty())
@@ -77,6 +84,10 @@ class InMemoryPresetRepository : PresetRepository {
 
   override suspend fun save(name: String, grid: GridSpec): GridPreset =
     GridPreset(UUID.randomUUID().toString(), name.trim(), grid).also { state.value += it }
+
+  override suspend fun update(id: String, grid: GridSpec) {
+    state.value = state.value.map { if (it.id == id) it.copy(grid = grid) else it }
+  }
 
   override suspend fun delete(id: String) {
     state.value = state.value.filterNot { it.id == id }

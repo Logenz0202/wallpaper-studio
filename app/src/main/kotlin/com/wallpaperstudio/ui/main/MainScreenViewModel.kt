@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wallpaperstudio.core.model.CanvasSpec
 import com.wallpaperstudio.core.model.GridPreset
+import com.wallpaperstudio.core.model.GridSpec
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.data.PresetRepository
 import com.wallpaperstudio.data.ProjectRepository
@@ -11,7 +12,7 @@ import com.wallpaperstudio.domain.templates.LayoutTemplates
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -20,37 +21,50 @@ class MainScreenViewModel(
   private val presetRepository: PresetRepository,
   private val canvas: CanvasSpec,
 ) : ViewModel() {
+
+  /** Built-in layouts: fixed starting points, never modified. */
+  val builtIns: List<LayoutPreview> =
+    LayoutTemplates.builtIns.map { (name, grid) ->
+      LayoutPreview(name, grid, LayoutTemplates.createProject(name, grid, canvas))
+    }
+
   val uiState: StateFlow<MainScreenUiState> =
-    combine(projectRepository.projects, presetRepository.presets) { projects, presets ->
-        MainScreenUiState.Success(projects, presets.map { PresetPreview(it, previewOf(it)) })
+    presetRepository.presets
+      .map<List<GridPreset>, MainScreenUiState> { saved ->
+        MainScreenUiState.Success(
+          saved.map { LayoutPreview(it.name, it.grid, LayoutTemplates.createProject(it.name, it.grid, canvas), it) }
+        )
       }
-      .catch<MainScreenUiState> { emit(MainScreenUiState.Error(it)) }
+      .catch { emit(MainScreenUiState.Error(it)) }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainScreenUiState.Loading)
 
-  /** Start a new wallpaper from a saved preset; photos are picked fresh. */
-  fun createFromPreset(preset: GridPreset, onCreated: (projectId: String) -> Unit) {
-    val project = LayoutTemplates.createProject(preset.name, preset.grid, canvas)
+  /** Open a fresh working copy of a layout; photos are picked anew every time. */
+  fun open(layout: LayoutPreview, onOpened: (projectId: String) -> Unit) {
+    val project =
+      LayoutTemplates.createProject(layout.name, layout.grid, canvas).copy(sourcePresetId = layout.custom?.id)
     viewModelScope.launch {
       projectRepository.saveProject(project)
-      onCreated(project.id)
+      onOpened(project.id)
     }
   }
 
-  fun deletePreset(preset: GridPreset) {
-    viewModelScope.launch { presetRepository.delete(preset.id) }
+  fun delete(custom: GridPreset) {
+    viewModelScope.launch { presetRepository.delete(custom.id) }
   }
-
-  private fun previewOf(preset: GridPreset) = LayoutTemplates.createProject(preset.name, preset.grid, canvas)
 }
 
-/** A preset plus a throwaway photo-less project used only to draw its thumbnail. */
-data class PresetPreview(val preset: GridPreset, val preview: Project)
+/** A layout plus a photo-less project used only to draw its thumbnail. [custom] is set for user layouts. */
+data class LayoutPreview(
+  val name: String,
+  val grid: GridSpec,
+  val preview: Project,
+  val custom: GridPreset? = null,
+)
 
 sealed interface MainScreenUiState {
   object Loading : MainScreenUiState
 
   data class Error(val throwable: Throwable) : MainScreenUiState
 
-  data class Success(val projects: List<Project>, val presets: List<PresetPreview> = emptyList()) :
-    MainScreenUiState
+  data class Success(val customLayouts: List<LayoutPreview>) : MainScreenUiState
 }
