@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import com.wallpaperstudio.core.display.DeviceScreen
+import com.wallpaperstudio.core.display.TargetDevice
 import com.wallpaperstudio.ui.theme.WallpaperStudioTheme
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    AppGraph.init(this, DeviceScreen.canvasSpec(this))
+    AppGraph.init(this, TargetDevice.current.canvasSpec(this))
 
     // Dark-only UI: always light system-bar icons on transparent bars.
     enableEdgeToEdge(
