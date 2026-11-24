@@ -169,6 +169,17 @@ private fun OffsetTab(grid: GridSpec, selection: Set<String>, onGridChange: ((Gr
     LabeledSlider("Shift", grid.offsetAmount, 0f..1f, percent(grid.offsetAmount)) { v ->
       onGridChange { it.copy(offsetAmount = v) }
     }
+    // Which side the pattern starts from.
+    val rows = grid.offsetAxis == OffsetAxis.ROWS
+    val sides =
+      when {
+        grid.offsetPattern == OffsetPattern.ALTERNATE -> listOf(true to "1st shorter", false to "2nd shorter")
+        rows -> listOf(false to "Steps right", true to "Steps left")
+        else -> listOf(false to "Steps down", true to "Steps up")
+      }
+    Segmented(options = sides, selected = grid.offsetReversed) { reversed ->
+      onGridChange { it.copy(offsetReversed = reversed) }
+    }
     return
   }
 

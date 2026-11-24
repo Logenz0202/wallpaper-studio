@@ -66,6 +66,23 @@ class GridLayoutTest {
   }
 
   @Test
+  fun alternate_canShortenTheFirstLineInstead() {
+    val base = GridSpec(rows = 3, columns = 3, offsetAxis = OffsetAxis.COLUMNS, offsetAmount = 0.5f)
+    assertEquals(listOf(null, 0.5f, null), GridLayout.lineOffsets(base))
+    assertEquals(listOf(0.5f, null, 0.5f), GridLayout.lineOffsets(base.copy(offsetReversed = true)))
+    assertEquals(2 + 3 + 2, frames(base.copy(offsetReversed = true)).size)
+  }
+
+  @Test
+  fun cascade_canStepTheOtherWay() {
+    val base =
+      GridSpec(rows = 3, columns = 3, offsetAxis = OffsetAxis.COLUMNS, offsetPattern = OffsetPattern.CASCADE, offsetAmount = 1f)
+    assertEquals(listOf(0f, 0.5f, 1f), GridLayout.lineOffsets(base))
+    assertEquals(listOf(1f, 0.5f, 0f), GridLayout.lineOffsets(base.copy(offsetReversed = true)))
+    assertInsideCanvas(frames(base.copy(offsetReversed = true)))
+  }
+
+  @Test
   fun rowOffsets_dropOneCellPerShiftedRow() {
     val f = frames(GridSpec(rows = 3, columns = 4, offsetAxis = OffsetAxis.ROWS, offsetAmount = 0.5f))
     assertEquals(4 + 3 + 4, f.size)

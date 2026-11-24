@@ -25,6 +25,11 @@ data class GridSpec(
   val offsetPattern: OffsetPattern = OffsetPattern.ALTERNATE,
   /** Shift strength for [OffsetPattern.ALTERNATE] and [OffsetPattern.CASCADE], 0..1 of a cell step. */
   val offsetAmount: Float = 0.5f,
+  /**
+   * Work the pattern from the other side: [OffsetPattern.ALTERNATE] shifts the 1st, 3rd… lines
+   * instead of the 2nd, 4th…; [OffsetPattern.CASCADE] steps the other way (first line shifted most).
+   */
+  val offsetReversed: Boolean = false,
   /** Per-line shifts for [OffsetPattern.CUSTOM]: null = full line, 0..1 = shifted (one cell fewer). */
   val customOffsets: List<Float?> = emptyList(),
   val merges: List<MergeRegion> = emptyList(),

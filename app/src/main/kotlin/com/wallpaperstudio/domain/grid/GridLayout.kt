@@ -43,8 +43,16 @@ object GridLayout {
     if (!canOffset(grid)) return List(n) { null }
     val amount = grid.offsetAmount.coerceIn(0f, 1f)
     return when (grid.offsetPattern) {
-      OffsetPattern.ALTERNATE -> List(n) { if (it % 2 == 1) amount else null }
-      OffsetPattern.CASCADE -> List(n) { if (n == 1) 0f else amount * it / (n - 1) }
+      OffsetPattern.ALTERNATE -> {
+        val shifted = if (grid.offsetReversed) 0 else 1
+        List(n) { if (it % 2 == shifted) amount else null }
+      }
+      OffsetPattern.CASCADE -> {
+        List(n) { i ->
+          val step = if (grid.offsetReversed) n - 1 - i else i
+          if (n == 1) 0f else amount * step / (n - 1)
+        }
+      }
       OffsetPattern.CUSTOM -> List(n) { grid.customOffsets.getOrNull(it)?.coerceIn(0f, 1f) }
     }
   }
