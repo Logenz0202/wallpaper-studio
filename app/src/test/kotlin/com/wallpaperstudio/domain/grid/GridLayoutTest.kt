@@ -120,6 +120,15 @@ class GridLayoutTest {
   }
 
   @Test
+  fun aLayoutHoldsAtMostTwelvePhotos() {
+    assertEquals(12, frames(GridSpec(rows = 6, columns = 6)).size)
+    assertEquals(false, GridLayout.canAddRow(GridSpec(rows = 4, columns = 3)))
+    assertEquals(false, GridLayout.canAddColumn(GridSpec(rows = 4, columns = 3)))
+    assertEquals(true, GridLayout.canAddColumn(GridSpec(rows = 2, columns = 5)))
+    assertEquals(false, GridLayout.canAddColumn(GridSpec(rows = 1, columns = 6))) // max 6 per side
+  }
+
+  @Test
   fun sanitize_dropsMergesThatNoLongerFit() {
     val grid = GridSpec(rows = 3, columns = 2, merges = listOf(MergeRegion(0, 1, 1, 2)))
     assertEquals(1, GridLayout.sanitize(grid).merges.size)

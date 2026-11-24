@@ -1,5 +1,19 @@
 package com.wallpaperstudio.ui.canvas
 
+import kotlin.math.roundToInt
+import com.wallpaperstudio.domain.photo.PhotoFraming
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +52,8 @@ import com.wallpaperstudio.ui.theme.FrameSelected
  * @param interactive When true, frames respond to taps.
  * @param showAddHints Show a "+" in empty frames (photo editing); off while editing the layout.
  * @param selectedFrameIds Frames drawn as selected (layout editing).
+ * @param onPhotoAdjust When set, photos can be dragged and pinched to choose which part shows.
+ * @param onFrameDoubleClick When set, double-tapping a frame calls it (e.g. reset the photo).
  */
 @Composable
 fun WallpaperCanvas(
@@ -48,6 +64,8 @@ fun WallpaperCanvas(
   onFrameLongClick: (Frame) -> Unit = {},
   showAddHints: Boolean = interactive,
   selectedFrameIds: Set<String> = emptySet(),
+  onPhotoAdjust: ((Frame, PhotoTransform) -> Unit)? = null,
+  onFrameDoubleClick: ((Frame) -> Unit)? = null,
 ) {
   val spec = project.canvasSpec
   BoxWithConstraints(
@@ -80,6 +98,8 @@ fun WallpaperCanvas(
             selected = frame.id in selectedFrameIds,
             onClick = { onFrameClick(frame) },
             onLongClick = { onFrameLongClick(frame) },
+            onDoubleClick = onFrameDoubleClick?.let { { it(frame) } },
+            onAdjust = onPhotoAdjust?.let { { t: PhotoTransform -> it(frame, t) } },
           )
         }
     }
@@ -101,20 +121,32 @@ private fun FrameView(
   selected: Boolean,
   onClick: () -> Unit,
   onLongClick: () -> Unit,
+  onDoubleClick: (() -> Unit)?,
+  onAdjust: ((PhotoTransform) -> Unit)?,
 ) {
   val b = frame.bounds
+  val cellW = canvasWidth * b.width
+  val cellH = canvasHeight * b.height
+  val density = LocalDensity.current
+  val cellWPx = with(density) { cellW.toPx() }
+  val cellHPx = with(density) { cellH.toPx() }
   // Corner radius is normalized against canvas width so it scales with the preview.
   val shape = RoundedCornerShape(canvasWidth * frame.cornerRadiusNormalized)
 
+  // Intrinsic photo size, known once loaded; needed to keep the cell covered.
+  var imageSize by remember(photo?.imageUri) { mutableStateOf<IntSize?>(null) }
+  // Transform while a gesture is running, so fast moves don't wait for the round trip to the
+  // ViewModel; dropped as soon as the stored transform changes from elsewhere (e.g. reset).
+  val live = remember { mutableStateOf<PhotoTransform?>(null) }
+  LaunchedEffect(photo) { if (photo != live.value) live.value = null }
+  val currentPhoto by rememberUpdatedState(photo)
+
   var frameModifier =
     Modifier.offset(x = canvasWidth * b.left, y = canvasHeight * b.top)
-      .size(width = canvasWidth * b.width, height = canvasHeight * b.height)
+      .size(width = cellW, height = cellH)
       .graphicsLayer { rotationZ = frame.rotationDegrees }
       .clip(shape)
-      .background(
-        if (selected) FrameSelected
-        else MaterialTheme.colorScheme.surfaceVariant
-      )
+      .background(if (selected) FrameSelected else MaterialTheme.colorScheme.surfaceVariant)
 
   if (selected) {
     frameModifier = frameModifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
@@ -122,24 +154,54 @@ private fun FrameView(
     frameModifier = frameModifier.border(frame.borderWidth.dp, Color(frame.borderColor), shape)
   }
   if (interactive) {
-    frameModifier = frameModifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    frameModifier =
+      frameModifier.combinedClickable(onClick = onClick, onLongClick = onLongClick, onDoubleClick = onDoubleClick)
+  }
+  val size = imageSize
+  if (interactive && onAdjust != null && photo != null && size != null) {
+    frameModifier =
+      frameModifier.pointerInput(photo.imageUri, size, cellWPx, cellHPx) {
+        detectTransformGestures { centroid, pan, zoom, _ ->
+          val base = live.value ?: currentPhoto ?: return@detectTransformGestures
+          val next =
+            PhotoFraming.applyGesture(
+              base,
+              cellWPx,
+              cellHPx,
+              size.width.toFloat(),
+              size.height.toFloat(),
+              centroidX = centroid.x - cellWPx / 2f,
+              centroidY = centroid.y - cellHPx / 2f,
+              panX = pan.x,
+              panY = pan.y,
+              zoom = zoom,
+            )
+          live.value = next
+          onAdjust(next)
+        }
+      }
   }
 
   Box(modifier = frameModifier, contentAlignment = Alignment.Center) {
     if (photo != null) {
+      val shown = live.value ?: photo
+      val imageModifier =
+        if (size == null) {
+          Modifier.fillMaxSize()
+        } else {
+          // Lay the whole photo out at its zoomed size and shift it; the cell clips the rest.
+          val t = PhotoFraming.clamp(shown, cellWPx, cellHPx, size.width.toFloat(), size.height.toFloat())
+          val (w, h) = PhotoFraming.relativeSize(cellWPx, cellHPx, size.width.toFloat(), size.height.toFloat(), t.scale)
+          Modifier.requiredSize(cellW * w, cellH * h).offset {
+            IntOffset((t.panOffsetX * cellWPx).roundToInt(), (t.panOffsetY * cellHPx).roundToInt())
+          }
+        }
       AsyncImage(
         model = photo.imageUri,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier =
-          Modifier.fillMaxSize().graphicsLayer {
-            scaleX = photo.scale
-            scaleY = photo.scale
-            // Pan offsets are normalized against the frame size.
-            translationX = photo.panOffsetX * size.width
-            translationY = photo.panOffsetY * size.height
-            rotationZ = photo.rotationDegrees
-          },
+        onSuccess = { state -> imageSize = IntSize(state.result.image.width, state.result.image.height) },
+        modifier = imageModifier,
       )
     } else if (showAddHint) {
       Icon(

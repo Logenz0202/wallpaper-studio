@@ -59,9 +59,24 @@ class EditorViewModelTest {
   fun updateGrid_regeneratesFrames() = runTest {
     val (original, viewModel) = editorFor()
 
-    viewModel.updateGrid { it.copy(rows = 4, columns = 4, offsetAxis = OffsetAxis.NONE) }
+    viewModel.updateGrid { it.copy(rows = 3, columns = 4, offsetAxis = OffsetAxis.NONE) }
 
-    assertEquals(16, repo.getProject(original.id).first()!!.frames.size)
+    assertEquals(12, repo.getProject(original.id).first()!!.frames.size)
+  }
+
+  @Test
+  fun photoFraming_canBeAdjustedAndReset_keepingThePhoto() = runTest {
+    val (original, viewModel) = editorFor()
+    val frameId = original.frames.first().id
+    viewModel.assignPhoto(frameId, "content://media/photo/1")
+
+    viewModel.setPhotoFraming(frameId, com.wallpaperstudio.core.model.PhotoTransform("ignored", scale = 2f, panOffsetX = 0.3f))
+    val adjusted = repo.getProject(original.id).first()!!.photoForFrame(frameId)!!
+    assertEquals("content://media/photo/1", adjusted.imageUri)
+    assertEquals(2f, adjusted.scale)
+
+    viewModel.resetPhotoFraming(frameId)
+    assertEquals(1f, repo.getProject(original.id).first()!!.photoForFrame(frameId)!!.scale)
   }
 
   @Test

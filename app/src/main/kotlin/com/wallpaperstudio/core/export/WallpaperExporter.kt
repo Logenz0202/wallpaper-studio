@@ -21,6 +21,7 @@ import coil3.size.Precision
 import coil3.size.Scale
 import coil3.toBitmap
 import com.wallpaperstudio.core.model.Project
+import com.wallpaperstudio.domain.photo.PhotoFraming
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -64,23 +65,21 @@ class GalleryWallpaperExporter(private val context: Context) : WallpaperExporter
       val photo = project.photoForFrame(frame.id) ?: continue // empty frames show the background
       val b = frame.bounds
       val rect = RectF(b.left * width, b.top * height, b.right * width, b.bottom * height)
-      val image = load(photo.imageUri, rect.width().toInt(), rect.height().toInt()) ?: continue
+      val zoom = photo.scale.coerceIn(1f, PhotoFraming.MAX_ZOOM)
+      val image = load(photo.imageUri, (rect.width() * zoom).toInt(), (rect.height() * zoom).toInt()) ?: continue
+      val t = PhotoFraming.clamp(photo, rect.width(), rect.height(), image.width.toFloat(), image.height.toFloat())
       try {
         val radius = frame.cornerRadiusNormalized * width
         canvas.save()
         canvas.rotate(frame.rotationDegrees, rect.centerX(), rect.centerY())
         canvas.clipPath(Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) })
-        // Same as the editor preview: centre-crop, then the photo's own zoom/pan/rotation.
-        val cover = max(rect.width() / image.width, rect.height() / image.height) * photo.scale
+        // Same as the editor preview: cover the cell, then the chosen zoom/pan.
+        val cover = max(rect.width() / image.width, rect.height() / image.height) * t.scale
         val matrix =
           Matrix().apply {
             postTranslate(-image.width / 2f, -image.height / 2f)
             postScale(cover, cover)
-            postRotate(photo.rotationDegrees)
-            postTranslate(
-              rect.centerX() + photo.panOffsetX * rect.width(),
-              rect.centerY() + photo.panOffsetY * rect.height(),
-            )
+            postTranslate(rect.centerX() + t.panOffsetX * rect.width(), rect.centerY() + t.panOffsetY * rect.height())
           }
         canvas.drawBitmap(image, matrix, paint)
         canvas.restore()

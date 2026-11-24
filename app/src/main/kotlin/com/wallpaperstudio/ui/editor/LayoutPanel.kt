@@ -106,8 +106,15 @@ private fun TabLabel(text: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun GridTab(grid: GridSpec, onGridChange: ((GridSpec) -> GridSpec) -> Unit) {
   Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-    Stepper("Rows", grid.rows, Modifier.weight(1f)) { v -> onGridChange { it.copy(rows = v) } }
-    Stepper("Columns", grid.columns, Modifier.weight(1f)) { v -> onGridChange { it.copy(columns = v) } }
+    Stepper("Rows", grid.rows, GridLayout.canAddRow(grid), Modifier.weight(1f)) { v ->
+      onGridChange { it.copy(rows = v) }
+    }
+    Stepper("Columns", grid.columns, GridLayout.canAddColumn(grid), Modifier.weight(1f)) { v ->
+      onGridChange { it.copy(columns = v) }
+    }
+  }
+  if (!GridLayout.canAddRow(grid) && !GridLayout.canAddColumn(grid)) {
+    Hint("Up to ${GridLayout.MAX_CELLS} photos per layout.")
   }
   LabeledSlider("Spacing", grid.gap, 0f..0.08f, percent(grid.gap / 0.08f)) { v -> onGridChange { it.copy(gap = v) } }
   LabeledSlider("Top", grid.marginTop, 0f..0.4f, percent(grid.marginTop)) { v ->
@@ -119,7 +126,7 @@ private fun GridTab(grid: GridSpec, onGridChange: ((GridSpec) -> GridSpec) -> Un
 }
 
 @Composable
-private fun Stepper(label: String, value: Int, modifier: Modifier = Modifier, onChange: (Int) -> Unit) {
+private fun Stepper(label: String, value: Int, canAdd: Boolean, modifier: Modifier = Modifier, onChange: (Int) -> Unit) {
   Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
     Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.weight(1f))
@@ -127,7 +134,7 @@ private fun Stepper(label: String, value: Int, modifier: Modifier = Modifier, on
       Icon(AppIcons.Remove, contentDescription = "Fewer $label".lowercase())
     }
     Text("$value", style = MaterialTheme.typography.titleMedium)
-    IconButton(onClick = { onChange(value + 1) }, enabled = value < GridLayout.MAX_CELLS_PER_SIDE) {
+    IconButton(onClick = { onChange(value + 1) }, enabled = canAdd) {
       Icon(AppIcons.Add, contentDescription = "More $label".lowercase())
     }
   }

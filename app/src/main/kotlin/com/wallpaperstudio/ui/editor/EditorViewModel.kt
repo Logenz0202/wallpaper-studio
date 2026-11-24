@@ -46,6 +46,18 @@ class EditorViewModel(
 
   fun clearPhoto(frameId: String) = update { it.withoutPhoto(frameId) }
 
+  /** Change which part of the photo shows in its cell (zoom/pan). */
+  fun setPhotoFraming(frameId: String, framing: PhotoTransform) = update { p ->
+    val photo = p.photoForFrame(frameId) ?: return@update p
+    p.withPhoto(frameId, framing.copy(imageUri = photo.imageUri))
+  }
+
+  /** Back to the whole cell covered by the centre of the photo. */
+  fun resetPhotoFraming(frameId: String) = update { p ->
+    val photo = p.photoForFrame(frameId) ?: return@update p
+    p.withPhoto(frameId, PhotoTransform(imageUri = photo.imageUri))
+  }
+
   /** Edit the layout; frames are regenerated and photos stay in cells that still exist. */
   fun updateGrid(transform: (GridSpec) -> GridSpec) = update { it.withGrid(transform(it.grid ?: GridSpec())) }
 

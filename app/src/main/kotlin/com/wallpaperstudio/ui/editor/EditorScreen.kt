@@ -53,6 +53,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wallpaperstudio.AppGraph
 import com.wallpaperstudio.core.media.rememberFramePhotoPicker
 import com.wallpaperstudio.core.model.GridSpec
+import com.wallpaperstudio.core.model.PhotoTransform
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.ui.canvas.WallpaperCanvas
 import com.wallpaperstudio.ui.theme.AppIcons
@@ -129,6 +130,8 @@ fun EditorScreen(
         onBack = onBack,
         onPickPhoto = { frameId -> picker.pickPhotoForFrame(frameId) },
         onRemovePhoto = { frameId -> viewModel.clearPhoto(frameId) },
+        onAdjustPhoto = viewModel::setPhotoFraming,
+        onResetPhoto = viewModel::resetPhotoFraming,
         onGridChange = viewModel::updateGrid,
         onExport = startExport,
         onSaveNew = { name ->
@@ -151,6 +154,8 @@ private fun EditorContent(
   onBack: () -> Unit,
   onPickPhoto: (frameId: String) -> Unit,
   onRemovePhoto: (frameId: String) -> Unit,
+  onAdjustPhoto: (frameId: String, PhotoTransform) -> Unit,
+  onResetPhoto: (frameId: String) -> Unit,
   onGridChange: ((GridSpec) -> GridSpec) -> Unit,
   onExport: () -> Unit,
   onSaveNew: (name: String) -> Unit,
@@ -207,6 +212,9 @@ private fun EditorContent(
           }
         },
         onFrameLongClick = { frame -> if (!editingLayout) onRemovePhoto(frame.id) },
+        onPhotoAdjust = if (editingLayout) null else { frame, t -> onAdjustPhoto(frame.id, t) },
+        onFrameDoubleClick =
+          if (editingLayout) null else { frame -> if (project.photoForFrame(frame.id) != null) onResetPhoto(frame.id) },
       )
     }
 
@@ -228,7 +236,9 @@ private fun EditorContent(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
-          text = if (project.photos.isEmpty()) "Tap a frame to add a photo" else "Tap to replace · Hold to remove",
+          text =
+            if (project.photos.isEmpty()) "Tap a frame to add a photo"
+            else "Drag or pinch to frame · Tap to replace · Hold to remove",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.weight(1f),

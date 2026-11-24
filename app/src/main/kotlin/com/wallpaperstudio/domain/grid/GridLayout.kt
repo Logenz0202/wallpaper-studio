@@ -17,7 +17,15 @@ import kotlin.math.abs
  * cell step) decides how the freed-up space splits between its two ends.
  */
 object GridLayout {
-  const val MAX_CELLS_PER_SIDE = 8
+  const val MAX_CELLS_PER_SIDE = 6
+
+  /** Most photos a layout can hold (rows × columns before shifts and merges reduce it). */
+  const val MAX_CELLS = 12
+
+  fun canAddRow(grid: GridSpec) = grid.rows < MAX_CELLS_PER_SIDE && (grid.rows + 1) * grid.columns <= MAX_CELLS
+
+  fun canAddColumn(grid: GridSpec) =
+    grid.columns < MAX_CELLS_PER_SIDE && grid.rows * (grid.columns + 1) <= MAX_CELLS
 
   private val GridSpec.linesAreRows get() = offsetAxis == OffsetAxis.ROWS
 
@@ -242,10 +250,11 @@ object GridLayout {
 
   /** Clamp values and drop merges that no longer fit (e.g. after changing rows or shifts). */
   fun sanitize(grid: GridSpec): GridSpec {
+    val columns = grid.columns.coerceIn(1, MAX_CELLS_PER_SIDE)
     var g =
       grid.copy(
-        rows = grid.rows.coerceIn(1, MAX_CELLS_PER_SIDE),
-        columns = grid.columns.coerceIn(1, MAX_CELLS_PER_SIDE),
+        rows = grid.rows.coerceIn(1, minOf(MAX_CELLS_PER_SIDE, MAX_CELLS / columns)),
+        columns = columns,
         gap = grid.gap.coerceIn(0f, 0.1f),
         marginTop = grid.marginTop.coerceIn(0f, 0.4f),
         marginBottom = grid.marginBottom.coerceIn(0f, 0.4f),
