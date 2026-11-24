@@ -173,7 +173,6 @@ private fun EditorContent(
   var rawSelection by remember { mutableStateOf(emptySet<String>()) }
   var shiftLines by remember { mutableStateOf(emptySet<Int>()) }
   var showSaveDialog by remember { mutableStateOf(false) }
-  var leaveAfterSave by remember { mutableStateOf(false) }
   var confirmLeave by remember { mutableStateOf(false) }
   // Both the back arrow and the system back gesture ask first if the layout has unsaved changes.
   val requestBack = { if (unsavedLayout) confirmLeave = true else onBack() }
@@ -307,19 +306,17 @@ private fun EditorContent(
     SaveLayoutDialog(
       initialName = project.title,
       source = source,
-      onDismiss = {
-        showSaveDialog = false
-        leaveAfterSave = false
-      },
+      onDismiss = { showSaveDialog = false },
+      // Saving finishes the layout: go back to the main screen, where it now appears.
       onSaveNew = { name ->
         showSaveDialog = false
         onSaveNew(name)
-        if (leaveAfterSave) onBack()
+        onBack()
       },
       onUpdate = {
         showSaveDialog = false
         onUpdateSource()
-        if (leaveAfterSave) onBack()
+        onBack()
       },
     )
   }
@@ -339,7 +336,6 @@ private fun EditorContent(
         TextButton(
           onClick = {
             confirmLeave = false
-            leaveAfterSave = true
             showSaveDialog = true
           }
         ) {
