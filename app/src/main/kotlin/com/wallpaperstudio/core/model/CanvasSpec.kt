@@ -9,7 +9,8 @@ import kotlinx.serialization.Serializable
 data class CanvasSpec(
     val width: Int = 1080,
     val height: Int = 2400,
-    val backgroundColor: Long = 0xFF121212, // Hex Color ARGB
+    val backgroundColor: Long = 0xFF000000, // Hex Color ARGB
+    /** Display corner radius in canvas pixels (0 = unknown); previews scale it with the canvas. */
     val cornerRadius: Float = 0f
 ) {
     val aspectRatio: Float

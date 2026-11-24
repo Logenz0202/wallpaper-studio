@@ -1,5 +1,6 @@
 package com.wallpaperstudio.data
 
+import com.wallpaperstudio.core.model.CanvasSpec
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.domain.templates.LayoutTemplates
 import kotlinx.coroutines.flow.Flow
@@ -15,15 +16,16 @@ interface ProjectRepository {
 }
 
 /**
- * In-memory repository with pre-seeded template projects.
- * Can be swapped with Room or DataStore persistence.
+ * In-memory repository with pre-seeded template projects sized to [canvas]
+ * (normally the device's own screen). Can be swapped with Room or DataStore persistence.
  */
-class InMemoryProjectRepository : ProjectRepository {
+class InMemoryProjectRepository(canvas: CanvasSpec = CanvasSpec()) : ProjectRepository {
     private val _projects = MutableStateFlow<Map<String, Project>>(
         listOf(
-            LayoutTemplates.createCascadingStaggered(),
-            LayoutTemplates.createAsymmetricalHero(),
-            LayoutTemplates.createVerticalStrips()
+            LayoutTemplates.createCascade(canvas = canvas),
+            LayoutTemplates.createCascadingStaggered(canvas = canvas),
+            LayoutTemplates.createAsymmetricalHero(canvas = canvas),
+            LayoutTemplates.createVerticalStrips(canvas = canvas)
         ).associateBy { it.id }
     )
 

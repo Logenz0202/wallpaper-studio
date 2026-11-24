@@ -14,7 +14,7 @@ class MainScreenViewModel(projectRepository: ProjectRepository) : ViewModel() {
   val uiState: StateFlow<MainScreenUiState> =
     projectRepository.projects
       .map<List<Project>, MainScreenUiState> { projects ->
-        MainScreenUiState.Success(projects.sortedBy { it.createdAt })
+        MainScreenUiState.Success(projects)
       }
       .catch { emit(MainScreenUiState.Error(it)) }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainScreenUiState.Loading)

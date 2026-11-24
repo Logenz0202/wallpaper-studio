@@ -3,16 +3,16 @@ package com.wallpaperstudio.ui.editor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -25,6 +25,7 @@ import com.wallpaperstudio.AppGraph
 import com.wallpaperstudio.core.media.rememberFramePhotoPicker
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.ui.canvas.WallpaperCanvas
+import com.wallpaperstudio.ui.theme.AppIcons
 
 @Composable
 fun EditorScreen(
@@ -40,11 +41,11 @@ fun EditorScreen(
   when (val state = uiState) {
     EditorUiState.Loading ->
       Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
+        CircularProgressIndicator(strokeWidth = 2.dp)
       }
     EditorUiState.NotFound ->
       Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Project not found")
+        Text("Project not found", color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
     is EditorUiState.Ready ->
       EditorContent(
@@ -56,7 +57,6 @@ fun EditorScreen(
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditorContent(
   project: Project,
@@ -64,33 +64,41 @@ private fun EditorContent(
   onFrameClick: (frameId: String) -> Unit,
   onFrameLongClick: (frameId: String) -> Unit,
 ) {
-  Scaffold(
-    topBar = {
-      TopAppBar(
-        title = { Text(project.title) },
-        navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-      )
-    }
-  ) { innerPadding ->
-    Column(
-      modifier = Modifier.fillMaxSize().padding(innerPadding).padding(16.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+  Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-        WallpaperCanvas(
-          project = project,
-          interactive = true,
-          onFrameClick = { onFrameClick(it.id) },
-          onFrameLongClick = { onFrameLongClick(it.id) },
-        )
+      IconButton(onClick = onBack) {
+        Icon(AppIcons.Back, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
       }
       Text(
-        text = "Tap a frame to choose a photo · Long-press to remove it",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
+        text = project.title,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface,
       )
     }
+
+    Box(
+      modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      WallpaperCanvas(
+        project = project,
+        interactive = true,
+        onFrameClick = { onFrameClick(it.id) },
+        onFrameLongClick = { onFrameLongClick(it.id) },
+      )
+    }
+
+    Text(
+      text =
+        if (project.photos.isEmpty()) "Tap a frame to add a photo"
+        else "Tap to replace · Hold to remove",
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp),
+    )
   }
 }

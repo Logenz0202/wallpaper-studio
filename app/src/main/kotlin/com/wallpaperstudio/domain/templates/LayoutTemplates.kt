@@ -1,5 +1,6 @@
 package com.wallpaperstudio.domain.templates
 
+import com.wallpaperstudio.core.model.CanvasSpec
 import com.wallpaperstudio.core.model.Frame
 import com.wallpaperstudio.core.model.NormalizedRect
 import com.wallpaperstudio.core.model.Project
@@ -10,18 +11,62 @@ import java.util.UUID
  */
 object LayoutTemplates {
 
-    fun createBlankProject(title: String = "Blank Canvas"): Project {
+    fun createBlankProject(title: String = "Blank Canvas", canvas: CanvasSpec = CanvasSpec()): Project {
         return Project(
             id = UUID.randomUUID().toString(),
+            canvasSpec = canvas,
             title = title,
             frames = emptyList()
         )
     }
 
     /**
-     * Cascading Staggered Layout (as described in README: offset columns/rows).
+     * Cascade: equal columns of stacked frames, each column starting lower than the one before,
+     * so the composition steps diagonally down the screen.
+     *
+     * Defaults produce 3 columns × 2 frames, top-left to bottom-right.
      */
-    fun createCascadingStaggered(margin: Float = 0.04f, spacing: Float = 0.02f): Project {
+    fun createCascade(
+        columns: Int = 3,
+        framesPerColumn: Int = 2,
+        margin: Float = 0.03f,
+        columnGap: Float = 0.03f,
+        rowGap: Float = 0.02f,
+        frameHeight: Float = 0.21f,
+        firstTop: Float = 0.20f,
+        columnStep: Float = 0.13f,
+        canvas: CanvasSpec = CanvasSpec(),
+    ): Project {
+        val colWidth = (1f - margin * 2f - columnGap * (columns - 1)) / columns
+        val frames = (0 until columns).flatMap { col ->
+            val left = margin + col * (colWidth + columnGap)
+            val columnTop = firstTop + col * columnStep
+            (0 until framesPerColumn).map { row ->
+                val top = columnTop + row * (frameHeight + rowGap)
+                Frame(
+                    id = "c${col}_r${row}",
+                    bounds = NormalizedRect(left, top, left + colWidth, top + frameHeight),
+                    cornerRadiusNormalized = 0.045f
+                )
+            }
+        }
+
+        return Project(
+            id = UUID.randomUUID().toString(),
+            canvasSpec = canvas,
+            title = "Cascade",
+            frames = frames
+        )
+    }
+
+    /**
+     * Staggered Layout: two offset columns.
+     */
+    fun createCascadingStaggered(
+        margin: Float = 0.04f,
+        spacing: Float = 0.02f,
+        canvas: CanvasSpec = CanvasSpec(),
+    ): Project {
         val colWidth = (1f - (margin * 2f) - spacing) / 2f
         val frameHeight = 0.40f
 
@@ -70,7 +115,8 @@ object LayoutTemplates {
 
         return Project(
             id = UUID.randomUUID().toString(),
-            title = "Cascading Staggered",
+            canvasSpec = canvas,
+            title = "Staggered",
             frames = frames
         )
     }
@@ -78,7 +124,11 @@ object LayoutTemplates {
     /**
      * Asymmetrical Hero Layout: Large upper-center feature with lower strips.
      */
-    fun createAsymmetricalHero(margin: Float = 0.04f, spacing: Float = 0.02f): Project {
+    fun createAsymmetricalHero(
+        margin: Float = 0.04f,
+        spacing: Float = 0.02f,
+        canvas: CanvasSpec = CanvasSpec(),
+    ): Project {
         val heroHeight = 0.52f
         val bottomHeight = 0.32f
         val halfWidth = (1f - (margin * 2f) - spacing) / 2f
@@ -118,7 +168,8 @@ object LayoutTemplates {
 
         return Project(
             id = UUID.randomUUID().toString(),
-            title = "Asymmetrical Hero",
+            canvasSpec = canvas,
+            title = "Hero",
             frames = frames
         )
     }
@@ -126,7 +177,11 @@ object LayoutTemplates {
     /**
      * 3-Strip Vertical Panorama Layout.
      */
-    fun createVerticalStrips(margin: Float = 0.04f, spacing: Float = 0.02f): Project {
+    fun createVerticalStrips(
+        margin: Float = 0.04f,
+        spacing: Float = 0.02f,
+        canvas: CanvasSpec = CanvasSpec(),
+    ): Project {
         val stripWidth = (1f - (margin * 2f) - (spacing * 2f)) / 3f
 
         val frames = (0 until 3).map { index ->
@@ -144,7 +199,8 @@ object LayoutTemplates {
 
         return Project(
             id = UUID.randomUUID().toString(),
-            title = "Vertical Strips",
+            canvasSpec = canvas,
+            title = "Strips",
             frames = frames
         )
     }
