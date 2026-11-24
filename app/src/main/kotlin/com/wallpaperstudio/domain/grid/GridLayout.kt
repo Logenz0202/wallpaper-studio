@@ -221,12 +221,17 @@ object GridLayout {
 
   // ---- Line offsets
 
-  /** The single line all selected frames sit in, if any (for adjusting that line's shift). */
-  fun selectedLine(grid: GridSpec, selectedFrameIds: Set<String>): Int? {
-    val regions = selectedFrameIds.mapNotNull { regionOf(grid, it) }
-    if (regions.isEmpty() || regions.any { it.lineStart != it.lineEnd }) return null
-    return regions.map { it.lineStart }.distinct().singleOrNull()
-  }
+  /** The lines (columns, or rows when shifting rows) a frame sits in. */
+  fun linesOf(grid: GridSpec, frameId: String): IntRange? =
+    regionOf(grid, frameId)?.let { it.lineStart..it.lineEnd }
+
+  /** Frames that sit in any of [lines], e.g. to highlight selected columns. */
+  fun framesInLines(grid: GridSpec, frameIds: Collection<String>, lines: Set<Int>): Set<String> =
+    frameIds.filterTo(HashSet()) { id -> linesOf(grid, id)?.any { it in lines } == true }
+
+  /** Set the same shift on several lines (null = not shifted); switches to CUSTOM. */
+  fun withLinesOffset(grid: GridSpec, lines: Set<Int>, offset: Float?): GridSpec =
+    lines.fold(withPattern(grid, OffsetPattern.CUSTOM)) { g, line -> withLineOffset(g, line, offset) }
 
   /** Switch pattern; entering CUSTOM starts from whatever the current pattern produces. */
   fun withPattern(grid: GridSpec, pattern: OffsetPattern): GridSpec =

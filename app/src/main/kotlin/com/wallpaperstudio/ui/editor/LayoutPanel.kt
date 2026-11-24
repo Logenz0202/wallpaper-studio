@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,12 +26,9 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wallpaperstudio.core.model.GridSpec
 import com.wallpaperstudio.core.model.OffsetAxis
@@ -40,137 +37,140 @@ import com.wallpaperstudio.domain.grid.GridLayout
 import com.wallpaperstudio.ui.theme.AppIcons
 import kotlin.math.roundToInt
 
-private enum class LayoutTab(val label: String) {
-  GRID("Grid"),
-  OFFSET("Offset"),
-  MERGE("Merge"),
+/** The layout editor's sections. Each one decides what tapping a cell on the preview does. */
+internal enum class LayoutTab(val label: String) {
+  GRID("Grid"), // no selection
+  STYLE("Style"), // no selection
+  SHIFT("Shift"), // tap selects whole columns/rows (manual shifting)
+  JOIN("Join"), // tap selects single cells
 }
 
 /**
- * Layout controls, split into three small tabs so only a few controls show at once.
- * Cell selection happens on the canvas; this panel acts on it.
+ * Layout controls, one small section at a time. Selection happens on the preview; this panel acts
+ * on it. Content height is fixed so the preview above never jumps while editing.
  */
 @Composable
 internal fun LayoutPanel(
   grid: GridSpec,
-  selection: Set<String>,
+  canvasWidthPx: Int,
+  tab: LayoutTab,
+  onTabChange: (LayoutTab) -> Unit,
+  joinSelection: Set<String>,
+  shiftLines: Set<Int>,
   onGridChange: ((GridSpec) -> GridSpec) -> Unit,
   onClearSelection: () -> Unit,
-  onSavePreset: () -> Unit,
+  onSave: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  var tab by rememberSaveable { mutableStateOf(LayoutTab.GRID) }
-
   Column(
     modifier =
       modifier
         .fillMaxWidth()
         .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
         .padding(horizontal = 20.dp, vertical = 16.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
+    verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      LayoutTab.entries.forEach { t ->
-        TabLabel(t.label, selected = t == tab, onClick = { tab = t })
-      }
-      Spacer(Modifier.weight(1f))
-      TextButton(onClick = onSavePreset) { Text("Save layout") }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Segmented(
+        options = LayoutTab.entries.map { it to it.label },
+        selected = tab,
+        onSelect = onTabChange,
+        modifier = Modifier.weight(1f),
+      )
+      FilledTonalButton(onClick = onSave) { Text("Save") }
     }
 
-    // Fixed height: the canvas above must not jump around while cells are being tapped.
-    Column(modifier = Modifier.fillMaxWidth().height(PANEL_CONTENT_HEIGHT), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(
+      modifier = Modifier.fillMaxWidth().height(CONTENT_HEIGHT),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
       when (tab) {
-        LayoutTab.GRID -> GridTab(grid, onGridChange)
-        LayoutTab.OFFSET -> OffsetTab(grid, selection, onGridChange)
-        LayoutTab.MERGE -> MergeTab(grid, selection, onGridChange, onClearSelection)
+        LayoutTab.GRID -> GridSection(grid, onGridChange)
+        LayoutTab.STYLE -> StyleSection(grid, canvasWidthPx, onGridChange)
+        LayoutTab.SHIFT -> ShiftSection(grid, shiftLines, onGridChange)
+        LayoutTab.JOIN -> JoinSection(grid, joinSelection, onGridChange, onClearSelection)
       }
     }
   }
 }
 
-private val PANEL_CONTENT_HEIGHT = 232.dp
+private val CONTENT_HEIGHT = 224.dp
+
+// ---- Grid: how many cells
 
 @Composable
-private fun TabLabel(text: String, selected: Boolean, onClick: () -> Unit) {
-  TextButton(onClick = onClick, contentPadding = ButtonDefaults.TextButtonContentPadding) {
-    Text(
-      text,
-      style = MaterialTheme.typography.labelLarge,
-      color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+private fun GridSection(grid: GridSpec, onGridChange: ((GridSpec) -> GridSpec) -> Unit) {
+  Stepper("Rows", grid.rows, canAdd = GridLayout.canAddRow(grid)) { v -> onGridChange { it.copy(rows = v) } }
+  Stepper("Columns", grid.columns, canAdd = GridLayout.canAddColumn(grid)) { v ->
+    onGridChange { it.copy(columns = v) }
+  }
+  val photos = GridLayout.buildFrames(grid, 0.5f).size
+  Hint("$photos ${if (photos == 1) "photo" else "photos"} · up to ${GridLayout.MAX_CELLS}")
+}
+
+@Composable
+private fun Stepper(label: String, value: Int, canAdd: Boolean, onChange: (Int) -> Unit) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    IconButton(onClick = { onChange(value - 1) }, enabled = value > 1) {
+      Icon(AppIcons.Remove, contentDescription = "Fewer ${label.lowercase()}")
+    }
+    Text("$value", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
+    IconButton(onClick = { onChange(value + 1) }, enabled = canAdd) {
+      Icon(AppIcons.Add, contentDescription = "More ${label.lowercase()}")
+    }
   }
 }
 
-// ---- Grid: size and spacing
+// ---- Style: gaps, corners, space above and below
 
 @Composable
-private fun GridTab(grid: GridSpec, onGridChange: ((GridSpec) -> GridSpec) -> Unit) {
-  Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-    Stepper("Rows", grid.rows, GridLayout.canAddRow(grid), Modifier.weight(1f)) { v ->
-      onGridChange { it.copy(rows = v) }
-    }
-    Stepper("Columns", grid.columns, GridLayout.canAddColumn(grid), Modifier.weight(1f)) { v ->
-      onGridChange { it.copy(columns = v) }
-    }
+private fun StyleSection(grid: GridSpec, canvasWidthPx: Int, onGridChange: ((GridSpec) -> GridSpec) -> Unit) {
+  fun px(fraction: Float) = "${(fraction * canvasWidthPx).roundToInt()} px"
+  LabeledSlider("Gaps", grid.gap, 0f..0.08f, px(grid.gap)) { v -> onGridChange { it.copy(gap = v) } }
+  LabeledSlider("Corners", grid.cornerRadius, 0f..0.12f, px(grid.cornerRadius)) { v ->
+    onGridChange { it.copy(cornerRadius = v) }
   }
-  if (!GridLayout.canAddRow(grid) && !GridLayout.canAddColumn(grid)) {
-    Hint("Up to ${GridLayout.MAX_CELLS} photos per layout.")
-  }
-  LabeledSlider("Spacing", grid.gap, 0f..0.08f, percent(grid.gap / 0.08f)) { v -> onGridChange { it.copy(gap = v) } }
-  LabeledSlider("Top", grid.marginTop, 0f..0.4f, percent(grid.marginTop)) { v ->
-    onGridChange { it.copy(marginTop = v) }
-  }
+  LabeledSlider("Top", grid.marginTop, 0f..0.4f, percent(grid.marginTop)) { v -> onGridChange { it.copy(marginTop = v) } }
   LabeledSlider("Bottom", grid.marginBottom, 0f..0.4f, percent(grid.marginBottom)) { v ->
     onGridChange { it.copy(marginBottom = v) }
   }
 }
 
-@Composable
-private fun Stepper(label: String, value: Int, canAdd: Boolean, modifier: Modifier = Modifier, onChange: (Int) -> Unit) {
-  Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-    Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.weight(1f))
-    IconButton(onClick = { onChange(value - 1) }, enabled = value > 1) {
-      Icon(AppIcons.Remove, contentDescription = "Fewer $label".lowercase())
-    }
-    Text("$value", style = MaterialTheme.typography.titleMedium)
-    IconButton(onClick = { onChange(value + 1) }, enabled = canAdd) {
-      Icon(AppIcons.Add, contentDescription = "More $label".lowercase())
-    }
-  }
-}
-
-// ---- Offset: shift every other / cascading / individual columns or rows
+// ---- Shift: move columns (or rows) out of line; a shifted one holds one photo less
 
 @Composable
-private fun OffsetTab(grid: GridSpec, selection: Set<String>, onGridChange: ((GridSpec) -> GridSpec) -> Unit) {
+private fun ShiftSection(grid: GridSpec, selectedLines: Set<Int>, onGridChange: ((GridSpec) -> GridSpec) -> Unit) {
   Segmented(
-    options = listOf(OffsetAxis.NONE to "None", OffsetAxis.COLUMNS to "Columns", OffsetAxis.ROWS to "Rows"),
+    options = listOf(OffsetAxis.NONE to "Off", OffsetAxis.COLUMNS to "Columns", OffsetAxis.ROWS to "Rows"),
     selected = grid.offsetAxis,
   ) { axis -> onGridChange { GridLayout.withAxis(it, axis) } }
 
+  val rows = grid.offsetAxis == OffsetAxis.ROWS
+  val line = if (rows) "row" else "column"
   if (grid.offsetAxis == OffsetAxis.NONE) {
-    Hint("Shift columns or rows. A shifted one holds one photo less, so nothing gets cut off.")
+    Hint("Move columns or rows out of line. A shifted one holds one photo less, so nothing gets cut off.")
     return
   }
-  val lineName = if (grid.offsetAxis == OffsetAxis.ROWS) "row" else "column"
   if (!GridLayout.canOffset(grid)) {
-    Hint("Each $lineName needs at least 2 cells to shift.")
+    Hint("Each $line needs at least 2 photos to shift. Add more in Grid.")
     return
   }
 
   Segmented(
     options =
-      listOf(OffsetPattern.ALTERNATE to "Alternate", OffsetPattern.CASCADE to "Cascade", OffsetPattern.CUSTOM to "Custom"),
+      listOf(
+        OffsetPattern.ALTERNATE to "Every other",
+        OffsetPattern.CASCADE to "Staircase",
+        OffsetPattern.CUSTOM to "Manual",
+      ),
     selected = grid.offsetPattern,
   ) { pattern -> onGridChange { GridLayout.withPattern(it, pattern) } }
 
   if (grid.offsetPattern != OffsetPattern.CUSTOM) {
-    LabeledSlider("Shift", grid.offsetAmount, 0f..1f, percent(grid.offsetAmount)) { v ->
+    LabeledSlider("Amount", grid.offsetAmount, 0f..1f, percent(grid.offsetAmount)) { v ->
       onGridChange { it.copy(offsetAmount = v) }
     }
-    // Which side the pattern starts from.
-    val rows = grid.offsetAxis == OffsetAxis.ROWS
     val sides =
       when {
         grid.offsetPattern == OffsetPattern.ALTERNATE -> listOf(true to "1st shorter", false to "2nd shorter")
@@ -183,50 +183,58 @@ private fun OffsetTab(grid: GridSpec, selection: Set<String>, onGridChange: ((Gr
     return
   }
 
-  val line = GridLayout.selectedLine(grid, selection)
-  if (line == null) {
-    Hint("Tap a cell to adjust its $lineName.")
+  // Manual: the selected columns move together.
+  if (selectedLines.isEmpty()) {
+    Hint("Tap ${line}s on the preview to select them, then shift them here.")
     return
   }
-  val offset = GridLayout.lineOffsets(grid)[line]
+  val offsets = GridLayout.lineOffsets(grid)
+  val shiftedValues = selectedLines.sorted().mapNotNull { offsets.getOrNull(it) }
+  val count = selectedLines.size
   Row(verticalAlignment = Alignment.CenterVertically) {
     Text(
-      "${lineName.replaceFirstChar { it.uppercase() }} ${line + 1}",
-      style = MaterialTheme.typography.titleMedium,
+      if (count == 1) "${line.replaceFirstChar { it.uppercase() }} ${selectedLines.single() + 1}" else "$count ${line}s",
+      style = MaterialTheme.typography.bodyMedium,
+      modifier = Modifier.weight(1f),
     )
-    Spacer(Modifier.weight(1f))
     Text("Shifted", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.width(8.dp))
     Switch(
-      checked = offset != null,
-      onCheckedChange = { on -> onGridChange { GridLayout.withLineOffset(it, line, if (on) 0.5f else null) } },
+      checked = shiftedValues.isNotEmpty(),
+      onCheckedChange = { on -> onGridChange { GridLayout.withLinesOffset(it, selectedLines, if (on) 0.5f else null) } },
       colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
     )
   }
-  if (offset != null) {
-    LabeledSlider("Shift", offset, 0f..1f, percent(offset)) { v -> onGridChange { GridLayout.withLineOffset(it, line, v) } }
+  if (shiftedValues.isNotEmpty()) {
+    val amount = shiftedValues.first()
+    LabeledSlider("Amount", amount, 0f..1f, percent(amount)) { v ->
+      onGridChange { GridLayout.withLinesOffset(it, selectedLines, v) }
+    }
   }
 }
 
-// ---- Merge: join selected cells whose borders line up
+// ---- Join: merge neighbouring cells whose edges line up
 
 @Composable
-private fun MergeTab(
+private fun JoinSection(
   grid: GridSpec,
   selection: Set<String>,
   onGridChange: ((GridSpec) -> GridSpec) -> Unit,
   onClearSelection: () -> Unit,
 ) {
   val candidate = GridLayout.mergeCandidate(grid, selection)
-  val mergedSelected = selection.filter { id -> GridLayout.regionOf(grid, id)?.let { it.lineStart != it.lineEnd || it.indexStart != it.indexEnd } == true }
+  val joinedSelected =
+    selection.filter { id ->
+      GridLayout.regionOf(grid, id)?.let { it.lineStart != it.lineEnd || it.indexStart != it.indexEnd } == true
+    }
 
   Hint(
     when {
-      selection.isEmpty() -> "Tap cells to select them. Cells can merge when together they form a rectangle."
-      candidate != null -> "${selection.size} selected. Ready to merge."
-      selection.size == 1 && mergedSelected.isNotEmpty() -> "Merged cell selected. Split it, or add cells to merge."
-      selection.size == 1 -> "Select the cells to join with it."
-      else -> "Can't merge: the selection must form a rectangle with matching borders."
+      selection.isEmpty() -> "Tap neighbouring cells on the preview to join them into one bigger photo."
+      candidate != null -> "Ready to join ${selection.size} cells."
+      selection.size == 1 && joinedSelected.isNotEmpty() -> "This cell is joined. Split it, or select more to join."
+      selection.size == 1 -> "Now tap the cells to join it with."
+      else -> "These can't be joined: together they must make a rectangle with matching edges."
     }
   )
   Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -237,12 +245,12 @@ private fun MergeTab(
       },
       enabled = candidate != null,
     ) {
-      Text("Merge")
+      Text("Join")
     }
-    if (mergedSelected.isNotEmpty()) {
+    if (joinedSelected.isNotEmpty()) {
       OutlinedButton(
         onClick = {
-          onGridChange { g -> mergedSelected.fold(g) { acc, id -> GridLayout.split(acc, id) } }
+          onGridChange { g -> joinedSelected.fold(g) { acc, id -> GridLayout.split(acc, id) } }
           onClearSelection()
         }
       ) {
@@ -255,11 +263,16 @@ private fun MergeTab(
   }
 }
 
-// ---- Small building blocks
+// ---- Building blocks
 
 @Composable
-private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-  SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+private fun <T> Segmented(
+  options: List<Pair<T, String>>,
+  selected: T,
+  modifier: Modifier = Modifier.fillMaxWidth(),
+  onSelect: (T) -> Unit,
+) {
+  SingleChoiceSegmentedButtonRow(modifier = modifier) {
     options.forEachIndexed { i, (value, label) ->
       SegmentedButton(
         selected = value == selected,
@@ -276,7 +289,7 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
             inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
           ),
       ) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
       }
     }
   }
@@ -291,12 +304,7 @@ private fun LabeledSlider(
   onChange: (Float) -> Unit,
 ) {
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(
-      label,
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.width(64.dp),
-    )
+    Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(72.dp))
     Slider(
       value = value,
       onValueChange = onChange,
@@ -313,7 +321,7 @@ private fun LabeledSlider(
       valueText,
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.width(44.dp).padding(start = 8.dp),
+      modifier = Modifier.width(52.dp).padding(start = 8.dp),
     )
   }
 }

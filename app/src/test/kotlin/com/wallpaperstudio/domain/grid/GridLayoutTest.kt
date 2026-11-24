@@ -146,6 +146,22 @@ class GridLayoutTest {
   }
 
   @Test
+  fun selectedColumnsShiftTogether() {
+    val grid = GridSpec(rows = 3, columns = 3, offsetAxis = OffsetAxis.COLUMNS)
+    val shifted = GridLayout.withLinesOffset(grid, setOf(0, 2), 0.3f)
+    // Columns that weren't selected keep the shift they already had (column 2: "every other" 0.5).
+    assertEquals(listOf(0.3f, 0.5f, 0.3f), GridLayout.lineOffsets(shifted))
+    assertEquals(OffsetPattern.CUSTOM, shifted.offsetPattern)
+  }
+
+  @Test
+  fun framesInLines_coversWholeColumns() {
+    val grid = GridSpec(rows = 3, columns = 3)
+    val ids = frames(grid).map { it.id }
+    assertEquals(setOf("cell_0_1", "cell_1_1", "cell_2_1"), GridLayout.framesInLines(grid, ids, setOf(1)))
+  }
+
+  @Test
   fun sanitize_dropsMergesThatNoLongerFit() {
     val grid = GridSpec(rows = 3, columns = 2, merges = listOf(MergeRegion(0, 1, 1, 2)))
     assertEquals(1, GridLayout.sanitize(grid).merges.size)

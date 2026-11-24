@@ -54,6 +54,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wallpaperstudio.AppGraph
 import com.wallpaperstudio.core.media.rememberFramePhotoPicker
 import com.wallpaperstudio.core.model.GridSpec
+import com.wallpaperstudio.core.model.OffsetPattern
+import com.wallpaperstudio.domain.grid.GridLayout
 import com.wallpaperstudio.core.model.PhotoTransform
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.ui.canvas.WallpaperCanvas
@@ -166,7 +168,10 @@ private fun EditorContent(
   onUpdateSource: () -> Unit,
 ) {
   var mode by rememberSaveable { mutableStateOf(EditorMode.PHOTOS) }
+  var tab by rememberSaveable { mutableStateOf(LayoutTab.GRID) }
+  // Join selects single cells; Shift (manual) selects whole columns/rows. Both reset on tab change.
   var rawSelection by remember { mutableStateOf(emptySet<String>()) }
+  var shiftLines by remember { mutableStateOf(emptySet<Int>()) }
   var showSaveDialog by remember { mutableStateOf(false) }
   var leaveAfterSave by remember { mutableStateOf(false) }
   var confirmLeave by remember { mutableStateOf(false) }
@@ -179,6 +184,14 @@ private fun EditorContent(
   // Layout edits regenerate frames; keep only selected frames that still exist.
   val frameIds = project.frames.mapTo(HashSet()) { it.id }
   val selection = rawSelection.filterTo(HashSet()) { it in frameIds }
+  val lineCount = grid?.let { GridLayout.lineCount(it) } ?: 0
+  val selectedLines = shiftLines.filterTo(HashSet()) { it < lineCount }
+  val manualShift =
+    grid != null && GridLayout.canOffset(grid) && grid.offsetPattern == OffsetPattern.CUSTOM
+  val clearSelection = {
+    rawSelection = emptySet()
+    shiftLines = emptySet()
+  }
 
   Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
     Row(
@@ -198,7 +211,7 @@ private fun EditorContent(
       if (grid != null) {
         ModeSwitch(mode) {
           mode = it
-          rawSelection = emptySet()
+          clearSelection()
         }
       }
     }
@@ -212,12 +225,23 @@ private fun EditorContent(
         project = project,
         interactive = true,
         showAddHints = !editingLayout,
-        selectedFrameIds = if (editingLayout) selection else emptySet(),
+        selectedFrameIds =
+          when {
+            !editingLayout || grid == null -> emptySet()
+            tab == LayoutTab.JOIN -> selection
+            tab == LayoutTab.SHIFT && manualShift -> GridLayout.framesInLines(grid, frameIds, selectedLines)
+            else -> emptySet()
+          },
         onFrameClick = { frame ->
-          if (editingLayout) {
-            rawSelection = if (frame.id in selection) selection - frame.id else selection + frame.id
-          } else {
-            onPickPhoto(frame.id)
+          when {
+            !editingLayout -> onPickPhoto(frame.id)
+            grid == null -> Unit
+            tab == LayoutTab.JOIN ->
+              rawSelection = if (frame.id in selection) selection - frame.id else selection + frame.id
+            tab == LayoutTab.SHIFT && manualShift -> {
+              val lines = GridLayout.linesOf(grid, frame.id)?.toSet().orEmpty()
+              shiftLines = if (selectedLines.containsAll(lines)) selectedLines - lines else selectedLines + lines
+            }
           }
         },
         onFrameLongClick = { frame -> if (!editingLayout) onRemovePhoto(frame.id) },
@@ -230,10 +254,17 @@ private fun EditorContent(
     if (mode == EditorMode.LAYOUT && grid != null) {
       LayoutPanel(
         grid = grid,
-        selection = selection,
+        canvasWidthPx = project.canvasSpec.width,
+        tab = tab,
+        onTabChange = {
+          tab = it
+          clearSelection()
+        },
+        joinSelection = selection,
+        shiftLines = if (manualShift) selectedLines else emptySet(),
         onGridChange = onGridChange,
-        onClearSelection = { rawSelection = emptySet() },
-        onSavePreset = { showSaveDialog = true },
+        onClearSelection = clearSelection,
+        onSave = { showSaveDialog = true },
         modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
       )
     } else {
