@@ -1,5 +1,6 @@
 package com.wallpaperstudio.ui.editor
 
+import androidx.activity.compose.BackHandler
 import com.wallpaperstudio.core.model.GridPreset
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
@@ -80,6 +81,7 @@ fun EditorScreen(
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val exportState by viewModel.exportState.collectAsStateWithLifecycle()
+  val unsavedLayout by viewModel.hasUnsavedLayoutChanges.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val picker =
     rememberFramePhotoPicker { frameId, uri -> viewModel.assignPhoto(frameId, uri.toString()) }
@@ -127,6 +129,7 @@ fun EditorScreen(
         project = state.project,
         source = state.source,
         exporting = exportState is ExportState.Working,
+        unsavedLayout = unsavedLayout,
         onBack = onBack,
         onPickPhoto = { frameId -> picker.pickPhotoForFrame(frameId) },
         onRemovePhoto = { frameId -> viewModel.clearPhoto(frameId) },
@@ -151,6 +154,7 @@ private fun EditorContent(
   project: Project,
   source: GridPreset?,
   exporting: Boolean,
+  unsavedLayout: Boolean,
   onBack: () -> Unit,
   onPickPhoto: (frameId: String) -> Unit,
   onRemovePhoto: (frameId: String) -> Unit,
@@ -164,6 +168,11 @@ private fun EditorContent(
   var mode by rememberSaveable { mutableStateOf(EditorMode.PHOTOS) }
   var rawSelection by remember { mutableStateOf(emptySet<String>()) }
   var showSaveDialog by remember { mutableStateOf(false) }
+  var leaveAfterSave by remember { mutableStateOf(false) }
+  var confirmLeave by remember { mutableStateOf(false) }
+  // Both the back arrow and the system back gesture ask first if the layout has unsaved changes.
+  val requestBack = { if (unsavedLayout) confirmLeave = true else onBack() }
+  BackHandler(enabled = unsavedLayout) { confirmLeave = true }
   var confirmEmptyExport by remember { mutableStateOf(false) }
   val emptyFrames = project.frames.count { project.photoForFrame(it.id) == null }
   val grid = project.grid
@@ -176,7 +185,7 @@ private fun EditorContent(
       modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      IconButton(onClick = onBack) {
+      IconButton(onClick = requestBack) {
         Icon(AppIcons.Back, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
       }
       Text(
@@ -267,14 +276,57 @@ private fun EditorContent(
     SaveLayoutDialog(
       initialName = project.title,
       source = source,
-      onDismiss = { showSaveDialog = false },
+      onDismiss = {
+        showSaveDialog = false
+        leaveAfterSave = false
+      },
       onSaveNew = { name ->
         showSaveDialog = false
         onSaveNew(name)
+        if (leaveAfterSave) onBack()
       },
       onUpdate = {
         showSaveDialog = false
         onUpdateSource()
+        if (leaveAfterSave) onBack()
+      },
+    )
+  }
+
+  if (confirmLeave) {
+    AlertDialog(
+      onDismissRequest = { confirmLeave = false },
+      containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+      title = { Text("Save layout changes?") },
+      text = {
+        Text(
+          if (source != null) "You changed \"${source.name}\". Save the changes, or quit and lose them."
+          else "Save this layout to your custom layouts, or quit and lose the changes."
+        )
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            confirmLeave = false
+            leaveAfterSave = true
+            showSaveDialog = true
+          }
+        ) {
+          Text("Save")
+        }
+      },
+      dismissButton = {
+        Row {
+          TextButton(onClick = { confirmLeave = false }) { Text("Cancel") }
+          TextButton(
+            onClick = {
+              confirmLeave = false
+              onBack()
+            }
+          ) {
+            Text("Quit")
+          }
+        }
       },
     )
   }

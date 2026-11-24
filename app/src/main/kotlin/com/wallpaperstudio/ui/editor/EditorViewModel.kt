@@ -26,8 +26,8 @@ class EditorViewModel(
   private val repository: ProjectRepository,
   private val presets: PresetRepository,
   private val exporter: WallpaperExporter,
-  /** Outlives this ViewModel; used to discard the working copy after the editor closes. */
-  private val cleanupScope: CoroutineScope,
+  /** Outlives this ViewModel: saves must finish even if the editor closes right after. */
+  private val appScope: CoroutineScope,
 ) : ViewModel() {
 
   val uiState: StateFlow<EditorUiState> =
@@ -36,6 +36,21 @@ class EditorViewModel(
         else EditorUiState.Ready(project, saved.firstOrNull { it.id == project.sourcePresetId })
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), EditorUiState.Loading)
+
+  /** The layout as last saved (or as opened), to tell whether there are unsaved layout changes. */
+  private val savedGrid = MutableStateFlow<GridSpec?>(null)
+
+  init {
+    viewModelScope.launch { savedGrid.value = repository.getProject(projectId).first()?.grid }
+  }
+
+  /** True when the layout differs from how it was opened or last saved. Photos don't count. */
+  val hasUnsavedLayoutChanges: StateFlow<Boolean> =
+    combine(repository.getProject(projectId), savedGrid) { project, saved ->
+        val grid = project?.grid
+        grid != null && saved != null && grid != saved
+      }
+      .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
   private val _export = MutableStateFlow<ExportState>(ExportState.Idle)
   val exportState: StateFlow<ExportState> = _export.asStateFlow()
@@ -63,20 +78,23 @@ class EditorViewModel(
 
   /** Save the current layout (never its photos) as a new custom layout, and keep editing against it. */
   fun saveAsNewLayout(name: String) {
-    viewModelScope.launch {
+    appScope.launch {
       val project = repository.getProject(projectId).first() ?: return@launch
       val grid = project.grid ?: return@launch
       val preset = presets.save(name, grid)
+      savedGrid.value = grid
       repository.updateProject(projectId) { it.copy(title = preset.name, sourcePresetId = preset.id) }
     }
   }
 
   /** Overwrite the custom layout this project was opened from. */
   fun updateSourceLayout() {
-    viewModelScope.launch {
+    appScope.launch {
       val project = repository.getProject(projectId).first() ?: return@launch
       val id = project.sourcePresetId ?: return@launch
-      presets.update(id, project.grid ?: return@launch)
+      val grid = project.grid ?: return@launch
+      presets.update(id, grid)
+      savedGrid.value = grid
     }
   }
 
@@ -105,7 +123,7 @@ class EditorViewModel(
 
   override fun onCleared() {
     // The app keeps layouts, not wallpapers: drop the working copy (and its photo references).
-    cleanupScope.launch { repository.deleteProject(projectId) }
+    appScope.launch { repository.deleteProject(projectId) }
   }
 }
 

@@ -64,7 +64,10 @@ class FilePresetRepository(private val file: File) : PresetRepository {
     try {
       if (file.exists()) json.decodeFromString<List<GridPreset>>(file.readText()) else emptyList()
     } catch (e: Exception) {
-      emptyList() // unreadable file: start fresh rather than crash
+      // Unreadable file: start fresh rather than crash, but keep a copy first, since the next
+      // save would otherwise overwrite the user's layouts for good.
+      runCatching { file.copyTo(File(file.parentFile, "${file.name}.unreadable-${System.currentTimeMillis()}")) }
+      emptyList()
     }
 
   private fun write(presets: List<GridPreset>) {

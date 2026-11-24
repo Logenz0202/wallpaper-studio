@@ -28,7 +28,7 @@ class MainScreenViewModelTest {
   fun openingABuiltIn_alwaysStartsFromTheUntouchedTemplate() = runTest {
     val projects = InMemoryProjectRepository()
     val viewModel = MainScreenViewModel(projects, InMemoryPresetRepository(), CanvasSpec())
-    val cascade = viewModel.builtIns.first()
+    val cascade = viewModel.builtIns.single { it.name == "Cascade" }
 
     var first = ""
     viewModel.open(cascade) { first = it }
@@ -39,6 +39,12 @@ class MainScreenViewModelTest {
     assertNotEquals(first, second)
     assertEquals(GridLayout.sanitize(LayoutTemplates.cascade), projects.getProject(second).first()!!.grid)
     assertEquals("Cascade", projects.getProject(second).first()!!.title)
+  }
+
+  @Test
+  fun cascadeIsTheLastBuiltIn() {
+    val viewModel = MainScreenViewModel(InMemoryProjectRepository(), InMemoryPresetRepository(), CanvasSpec())
+    assertEquals(listOf("Halves", "Grid", "Feature", "Side", "Cascade"), viewModel.builtIns.map { it.name })
   }
 
   @Test

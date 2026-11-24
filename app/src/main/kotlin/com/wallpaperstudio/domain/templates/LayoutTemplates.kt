@@ -42,7 +42,7 @@ object LayoutTemplates {
   val side = collage.copy(rows = 2, columns = 2, merges = listOf(MergeRegion(0, 0, 0, 1)))
 
   val builtIns: List<Pair<String, GridSpec>> =
-    listOf("Cascade" to cascade, "Halves" to halves, "Grid" to grid, "Feature" to feature, "Side" to side)
+    listOf("Halves" to halves, "Grid" to grid, "Feature" to feature, "Side" to side, "Cascade" to cascade)
 
   fun createProject(title: String, grid: GridSpec, canvas: CanvasSpec = CanvasSpec()): Project =
     Project(id = UUID.randomUUID().toString(), title = title, canvasSpec = canvas).withGrid(grid)

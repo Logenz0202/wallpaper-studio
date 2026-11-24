@@ -117,6 +117,21 @@ class EditorViewModelTest {
   }
 
   @Test
+  fun unsavedLayoutChanges_areTracked_photosDontCount() = runTest {
+    val (original, viewModel) = editorFor()
+    assertEquals(false, viewModel.hasUnsavedLayoutChanges.value)
+
+    viewModel.assignPhoto(original.frames.first().id, "content://media/photo/1")
+    assertEquals(false, viewModel.hasUnsavedLayoutChanges.value)
+
+    viewModel.updateGrid { it.copy(rows = 2) }
+    assertEquals(true, viewModel.hasUnsavedLayoutChanges.value)
+
+    viewModel.saveAsNewLayout("Mine")
+    assertEquals(false, viewModel.hasUnsavedLayoutChanges.value)
+  }
+
+  @Test
   fun closingTheEditor_discardsTheWorkingCopy() = runTest {
     val (original, viewModel) = editorFor()
     val clear = viewModel.javaClass.superclass.getDeclaredMethod("onCleared").apply { isAccessible = true }
