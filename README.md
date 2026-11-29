@@ -18,6 +18,9 @@ an editable grid you can reshape and save as your own.
   asked whether to save layout changes when leaving the editor.
 - **Photo framing:** pinch and drag to pick which part of a photo fills its frame; double-tap to
   reset. Photos always cover their frame with no gaps. Up to 12 photos per layout.
+- **Home and lock screen preview:** see the wallpaper behind a mock phone UI (status bar, clock,
+  app icons and dock, or the lock screen's big clock and shortcuts) to check that faces and
+  details stay visible. Hold the preview to hide the mock UI and compare.
 - **Device-true canvas:** previews and exports use the target phone's exact resolution and display
   corners (currently the Galaxy A56, 1080 × 2340).
 - **Export:** renders a JPEG at full resolution to `Pictures/Wallpaper Studio`.
@@ -30,7 +33,7 @@ working copy is discarded when you leave the editor.
 
 ## Planned
 
-- **Home-screen preview:** see the wallpaper behind app icons, widgets and the clock.
+- **Set as wallpaper:** apply the result to the home and/or lock screen straight from the app.
 - **Free positioning:** place and size frames by hand, outside the grid.
 - **Target device choice:** pick a phone, or follow the device the app runs on.
 
@@ -52,7 +55,7 @@ app/src/main/kotlin/com/wallpaperstudio/
   domain/photo/     zoom/pan framing maths
   domain/templates/ built-in layouts
   data/             saved layouts (JSON in app storage), in-memory working copies
-  ui/               main screen, editor, canvas, theme
+  ui/               main screen, editor, canvas, home/lock screen preview, theme
 tools/test-photos/  script that fills a device's gallery with test images
 ```
 

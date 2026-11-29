@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,6 +54,7 @@ import kotlin.math.roundToInt
  * @param selectedFrameIds Frames drawn as selected (layout editing).
  * @param onPhotoAdjust When set, photos can be dragged and pinched to choose which part shows.
  * @param onFrameDoubleClick When set, double-tapping a frame calls it (e.g. reset the photo).
+ * @param overlay Drawn over the frames, clipped to the screen shape (e.g. a home-screen preview).
  */
 @Composable
 fun WallpaperCanvas(
@@ -65,6 +67,7 @@ fun WallpaperCanvas(
   selectedFrameIds: Set<String> = emptySet(),
   onPhotoAdjust: ((Frame, PhotoTransform) -> Unit)? = null,
   onFrameDoubleClick: ((Frame) -> Unit)? = null,
+  overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
   val spec = project.canvasSpec
   BoxWithConstraints(
@@ -101,6 +104,7 @@ fun WallpaperCanvas(
             onAdjust = onPhotoAdjust?.let { { t: PhotoTransform -> it(frame, t) } },
           )
         }
+      overlay?.invoke(this)
     }
   }
 }

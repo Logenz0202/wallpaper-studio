@@ -1,18 +1,15 @@
 package com.wallpaperstudio.ui.editor
 
-import androidx.activity.compose.BackHandler
-import com.wallpaperstudio.core.model.GridPreset
-import androidx.core.content.ContextCompat
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Button
-import androidx.compose.foundation.layout.size
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.compose.rememberLauncherForActivityResult
-import android.os.Build
-import android.content.pm.PackageManager
 import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,21 +20,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,25 +46,35 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wallpaperstudio.AppGraph
 import com.wallpaperstudio.core.media.rememberFramePhotoPicker
+import com.wallpaperstudio.core.model.GridPreset
 import com.wallpaperstudio.core.model.GridSpec
 import com.wallpaperstudio.core.model.OffsetPattern
-import com.wallpaperstudio.domain.grid.GridLayout
 import com.wallpaperstudio.core.model.PhotoTransform
 import com.wallpaperstudio.core.model.Project
+import com.wallpaperstudio.domain.grid.GridLayout
 import com.wallpaperstudio.ui.canvas.WallpaperCanvas
+import com.wallpaperstudio.ui.preview.PhoneScreen
+import com.wallpaperstudio.ui.preview.PhoneScreenOverlay
 import com.wallpaperstudio.ui.theme.AppIcons
+import com.wallpaperstudio.ui.theme.ButtonBorderWidth
+import com.wallpaperstudio.ui.theme.filledButtonBorder
 
 private enum class EditorMode(val label: String) {
   PHOTOS("Photos"),
   LAYOUT("Edit"),
+  PREVIEW("Preview"),
 }
 
 @Composable
@@ -169,6 +180,9 @@ private fun EditorContent(
 ) {
   var mode by rememberSaveable { mutableStateOf(EditorMode.PHOTOS) }
   var tab by rememberSaveable { mutableStateOf(LayoutTab.GRID) }
+  var phoneScreen by rememberSaveable { mutableStateOf(PhoneScreen.HOME) }
+  // Preview: holding the canvas hides the phone UI to compare with the bare wallpaper.
+  var peeking by remember { mutableStateOf(false) }
   // Join selects single cells; Shift (manual) selects whole columns/rows. Both reset on tab change.
   var rawSelection by remember { mutableStateOf(emptySet<String>()) }
   var shiftLines by remember { mutableStateOf(emptySet<Int>()) }
@@ -220,10 +234,24 @@ private fun EditorContent(
       contentAlignment = Alignment.Center,
     ) {
       val editingLayout = mode == EditorMode.LAYOUT
+      val previewing = mode == EditorMode.PREVIEW
       WallpaperCanvas(
         project = project,
-        interactive = true,
-        showAddHints = !editingLayout,
+        modifier =
+          if (!previewing) Modifier
+          else
+            Modifier.pointerInput(Unit) {
+              detectTapGestures(
+                onPress = {
+                  peeking = true
+                  tryAwaitRelease()
+                  peeking = false
+                }
+              )
+            },
+        interactive = !previewing,
+        showAddHints = mode == EditorMode.PHOTOS,
+        overlay = if (previewing && !peeking) { { PhoneScreenOverlay(phoneScreen) } } else null,
         selectedFrameIds =
           when {
             !editingLayout || grid == null -> emptySet()
@@ -243,10 +271,11 @@ private fun EditorContent(
             }
           }
         },
-        onFrameLongClick = { frame -> if (!editingLayout) onRemovePhoto(frame.id) },
-        onPhotoAdjust = if (editingLayout) null else { frame, t -> onAdjustPhoto(frame.id, t) },
+        onFrameLongClick = { frame -> if (mode == EditorMode.PHOTOS) onRemovePhoto(frame.id) },
+        onPhotoAdjust = if (mode != EditorMode.PHOTOS) null else { frame, t -> onAdjustPhoto(frame.id, t) },
         onFrameDoubleClick =
-          if (editingLayout) null else { frame -> if (project.photoForFrame(frame.id) != null) onResetPhoto(frame.id) },
+          if (mode != EditorMode.PHOTOS) null
+          else { frame -> if (project.photoForFrame(frame.id) != null) onResetPhoto(frame.id) },
       )
     }
 
@@ -273,31 +302,32 @@ private fun EditorContent(
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Text(
-          text =
-            if (project.photos.isEmpty()) "Tap a frame to add a photo"
-            else "Drag or pinch to frame · Tap to replace · Hold to remove",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.weight(1f),
-        )
-        Button(
-          onClick = { if (emptyFrames > 0) confirmEmptyExport = true else onExport() },
-          enabled = project.photos.isNotEmpty() && !exporting,
-        ) {
-          if (exporting) {
-            CircularProgressIndicator(
-              strokeWidth = 2.dp,
-              modifier = Modifier.size(16.dp),
-              color = MaterialTheme.colorScheme.onPrimary,
+        if (mode == EditorMode.PREVIEW) {
+          Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PhoneScreenSwitch(phoneScreen) { phoneScreen = it }
+            Text(
+              "Hold the preview to hide the icons",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.width(8.dp))
-            Text("Exporting")
-          } else {
-            Text("Export")
           }
+        } else {
+          Text(
+            text =
+              if (project.photos.isEmpty()) "Tap a frame to add a photo"
+              else "Drag or pinch to frame · Tap to replace · Hold to remove",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+          )
         }
+        ExportButton(
+          exporting = exporting,
+          enabled = project.photos.isNotEmpty(),
+          onClick = { if (emptyFrames > 0) confirmEmptyExport = true else onExport() },
+        )
       }
     }
   }
@@ -380,26 +410,69 @@ private fun EditorContent(
 }
 
 @Composable
-private fun ModeSwitch(mode: EditorMode, onChange: (EditorMode) -> Unit) {
-  SingleChoiceSegmentedButtonRow {
-    EditorMode.entries.forEachIndexed { i, m ->
-      SegmentedButton(
-        selected = m == mode,
-        onClick = { onChange(m) },
-        shape = SegmentedButtonDefaults.itemShape(i, EditorMode.entries.size),
-        icon = {},
-        colors =
-          SegmentedButtonDefaults.colors(
-            activeContainerColor = MaterialTheme.colorScheme.primary,
-            activeContentColor = MaterialTheme.colorScheme.onPrimary,
-            inactiveContainerColor = MaterialTheme.colorScheme.background,
-            inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            activeBorderColor = MaterialTheme.colorScheme.outlineVariant,
-            inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
-          ),
+private fun ModeSwitch(mode: EditorMode, onChange: (EditorMode) -> Unit) =
+  PillSwitch(EditorMode.entries, mode, { it.label }, onChange)
+
+@Composable
+private fun PhoneScreenSwitch(screen: PhoneScreen, onChange: (PhoneScreen) -> Unit) =
+  PillSwitch(PhoneScreen.entries, screen, { it.label }, onChange)
+
+/**
+ * A compact switch: options sit in one outlined pill, each only as wide as its label, and the
+ * chosen one is filled with the accent (with a border in its text colour, like other coloured
+ * buttons). Material's segmented row makes every option as wide as the widest, which crowded the
+ * header once there were three.
+ */
+@Composable
+private fun <T> PillSwitch(options: List<T>, selected: T, label: (T) -> String, onChange: (T) -> Unit) {
+  val pill = RoundedCornerShape(50)
+  Row(
+    modifier =
+      Modifier.selectableGroup()
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, pill)
+        .padding(3.dp),
+    horizontalArrangement = Arrangement.spacedBy(2.dp),
+  ) {
+    options.forEach { option ->
+      val isSelected = option == selected
+      Box(
+        modifier =
+          Modifier.clip(pill)
+            .then(
+              if (isSelected) {
+                Modifier.background(MaterialTheme.colorScheme.primary, pill)
+                  .border(ButtonBorderWidth, MaterialTheme.colorScheme.onPrimary, pill)
+              } else Modifier
+            )
+            .selectable(selected = isSelected, role = Role.Tab, onClick = { onChange(option) })
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
       ) {
-        Text(m.label, style = MaterialTheme.typography.labelLarge)
+        Text(
+          label(option),
+          style = MaterialTheme.typography.labelLarge,
+          color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+        )
       }
+    }
+  }
+}
+
+@Composable
+private fun ExportButton(exporting: Boolean, enabled: Boolean, onClick: () -> Unit) {
+  val active = enabled && !exporting
+  Button(onClick = onClick, enabled = active, border = filledButtonBorder(active)) {
+    if (exporting) {
+      CircularProgressIndicator(
+        strokeWidth = 2.dp,
+        modifier = Modifier.size(16.dp),
+        color = MaterialTheme.colorScheme.onPrimary,
+      )
+      Spacer(Modifier.width(8.dp))
+      Text("Exporting")
+    } else {
+      Text("Export")
     }
   }
 }

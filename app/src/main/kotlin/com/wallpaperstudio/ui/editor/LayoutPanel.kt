@@ -1,6 +1,7 @@
 package com.wallpaperstudio.ui.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -29,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wallpaperstudio.core.model.GridSpec
@@ -36,6 +39,8 @@ import com.wallpaperstudio.core.model.OffsetAxis
 import com.wallpaperstudio.core.model.OffsetPattern
 import com.wallpaperstudio.domain.grid.GridLayout
 import com.wallpaperstudio.ui.theme.AppIcons
+import com.wallpaperstudio.ui.theme.filledButtonBorder
+import com.wallpaperstudio.ui.theme.tonalButtonBorder
 import kotlin.math.roundToInt
 
 /** The layout editor's sections. Each one decides what tapping a cell on the preview does. */
@@ -78,7 +83,7 @@ internal fun LayoutPanel(
         onSelect = onTabChange,
         modifier = Modifier.weight(1f),
       )
-      FilledTonalButton(onClick = onSave) { Text("Save") }
+      FilledTonalButton(onClick = onSave, border = tonalButtonBorder()) { Text("Save") }
     }
 
     Column(
@@ -113,13 +118,21 @@ private fun GridSection(grid: GridSpec, onGridChange: ((GridSpec) -> GridSpec) -
 private fun Stepper(label: String, value: Int, canAdd: Boolean, onChange: (Int) -> Unit) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-    FilledTonalIconButton(onClick = { onChange(value - 1) }, enabled = value > 1) {
-      Icon(AppIcons.Remove, contentDescription = "Fewer ${label.lowercase()}", modifier = Modifier.size(18.dp))
-    }
+    StepButton(AppIcons.Remove, "Fewer ${label.lowercase()}", enabled = value > 1) { onChange(value - 1) }
     Text("$value", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-    FilledTonalIconButton(onClick = { onChange(value + 1) }, enabled = canAdd) {
-      Icon(AppIcons.Add, contentDescription = "More ${label.lowercase()}", modifier = Modifier.size(18.dp))
-    }
+    StepButton(AppIcons.Add, "More ${label.lowercase()}", enabled = canAdd) { onChange(value + 1) }
+  }
+}
+
+@Composable
+private fun StepButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+  val border = tonalButtonBorder(enabled)
+  FilledTonalIconButton(
+    onClick = onClick,
+    enabled = enabled,
+    modifier = if (border != null) Modifier.border(border, CircleShape) else Modifier,
+  ) {
+    Icon(icon, contentDescription = description, modifier = Modifier.size(18.dp))
   }
 }
 
@@ -245,6 +258,7 @@ private fun JoinSection(
         onClearSelection()
       },
       enabled = candidate != null,
+      border = filledButtonBorder(candidate != null),
     ) {
       Text("Join")
     }
@@ -286,7 +300,7 @@ private fun <T> Segmented(
             activeContentColor = MaterialTheme.colorScheme.onPrimary,
             inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            activeBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            activeBorderColor = MaterialTheme.colorScheme.onPrimary,
             inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
           ),
       ) {
