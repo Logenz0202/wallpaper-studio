@@ -53,6 +53,7 @@ app/src/main/kotlin/com/wallpaperstudio/
   domain/templates/ built-in layouts
   data/             saved layouts (JSON in app storage), in-memory working copies
   ui/               main screen, editor, canvas, theme
+tools/test-photos/  script that fills a device's gallery with test images
 ```
 
 ## Building
@@ -68,6 +69,26 @@ platform 37.
 
 On Windows use `gradlew.bat`. If `java` isn't found, set `JAVA_HOME` to Android Studio's `jbr`
 folder.
+
+### Test photos
+
+A fresh emulator has an empty gallery. With the emulator running (or one phone connected), run:
+
+```powershell
+.\tools\test-photos\push-test-photos.ps1
+```
+
+This puts two albums in the device's gallery:
+
+- **Test Cards:** 8 framing cards drawn locally by [TestCards.java](tools/test-photos/TestCards.java):
+  a 10% grid, centre cross, size label, corner labels and coloured edges (red top, green right,
+  blue bottom, yellow left), in everyday and extreme shapes from 300 px to 6000 px. Handy for
+  checking that zoom/pan limits and exports match the preview exactly.
+- **Test Photos:** 20 stock photos (portrait, landscape, square) from
+  [Lorem Picsum](https://picsum.photos), about 5 MB, cached after the first download.
+
+Use `-CardsOnly` to skip the download, or `-Serial <id>` to pick a device when several are
+connected.
 
 ## Status
 
