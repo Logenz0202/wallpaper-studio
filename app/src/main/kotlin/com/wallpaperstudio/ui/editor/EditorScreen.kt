@@ -198,7 +198,7 @@ private fun EditorContent(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       IconButton(onClick = requestBack) {
-        Icon(AppIcons.Back, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
+        Icon(AppIcons.Back, contentDescription = "Back", tint = MaterialTheme.colorScheme.primary)
       }
       Text(
         text = project.title,

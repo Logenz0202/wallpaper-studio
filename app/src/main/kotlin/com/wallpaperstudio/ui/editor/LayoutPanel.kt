@@ -8,12 +8,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
@@ -112,12 +113,12 @@ private fun GridSection(grid: GridSpec, onGridChange: ((GridSpec) -> GridSpec) -
 private fun Stepper(label: String, value: Int, canAdd: Boolean, onChange: (Int) -> Unit) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-    IconButton(onClick = { onChange(value - 1) }, enabled = value > 1) {
-      Icon(AppIcons.Remove, contentDescription = "Fewer ${label.lowercase()}")
+    FilledTonalIconButton(onClick = { onChange(value - 1) }, enabled = value > 1) {
+      Icon(AppIcons.Remove, contentDescription = "Fewer ${label.lowercase()}", modifier = Modifier.size(18.dp))
     }
     Text("$value", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-    IconButton(onClick = { onChange(value + 1) }, enabled = canAdd) {
-      Icon(AppIcons.Add, contentDescription = "More ${label.lowercase()}")
+    FilledTonalIconButton(onClick = { onChange(value + 1) }, enabled = canAdd) {
+      Icon(AppIcons.Add, contentDescription = "More ${label.lowercase()}", modifier = Modifier.size(18.dp))
     }
   }
 }

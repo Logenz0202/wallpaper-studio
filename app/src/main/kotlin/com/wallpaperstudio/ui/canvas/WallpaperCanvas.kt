@@ -40,7 +40,6 @@ import com.wallpaperstudio.core.model.PhotoTransform
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.domain.photo.PhotoFraming
 import com.wallpaperstudio.ui.theme.AppIcons
-import com.wallpaperstudio.ui.theme.FrameSelected
 import kotlin.math.roundToInt
 
 /**
@@ -146,10 +145,10 @@ private fun FrameView(
       .size(width = cellW, height = cellH)
       .graphicsLayer { rotationZ = frame.rotationDegrees }
       .clip(shape)
-      .background(if (selected) FrameSelected else MaterialTheme.colorScheme.surfaceVariant)
+      .background(if (selected) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant)
 
   if (selected) {
-    frameModifier = frameModifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
+    frameModifier = frameModifier.border(2.dp, MaterialTheme.colorScheme.tertiary, shape)
   }
   if (interactive) {
     frameModifier =

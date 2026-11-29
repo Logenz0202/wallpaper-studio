@@ -1,6 +1,9 @@
 package com.wallpaperstudio.ui.main
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -35,6 +39,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -136,6 +144,11 @@ internal fun MainScreen(
           "Open any layout, change it in Edit mode and tap Save. Your layouts will appear here.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier =
+            Modifier.fillMaxWidth()
+              .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(16.dp))
+              .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+              .padding(horizontal = 18.dp, vertical = 16.dp),
         )
       }
     } else {
@@ -177,17 +190,35 @@ private fun LazyGridScope.fullWidth(content: @Composable () -> Unit) =
 @Composable
 private fun Header() {
   Column {
-    Text(
-      text = stringResource(R.string.app_name),
-      style = MaterialTheme.typography.headlineSmall,
-      color = MaterialTheme.colorScheme.onBackground,
-    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      LogoMark(MaterialTheme.colorScheme.primary, Modifier.size(width = 21.dp, height = 30.dp))
+      Text(
+        text = stringResource(R.string.app_name),
+        style = MaterialTheme.typography.headlineSmall,
+        color = MaterialTheme.colorScheme.onBackground,
+      )
+    }
     Spacer(Modifier.height(4.dp))
     Text(
       text = "Pick a layout, add photos, export",
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+  }
+}
+
+/** The app's mark: a tiny phone-shaped collage, one big frame over two small ones. */
+@Composable
+private fun LogoMark(color: Color, modifier: Modifier = Modifier) {
+  Canvas(modifier) {
+    val gap = size.minDimension * 0.1f
+    val radius = CornerRadius(size.minDimension * 0.14f)
+    val topHeight = (size.height - gap) * 0.55f
+    val bottomTop = topHeight + gap
+    val halfWidth = (size.width - gap) / 2f
+    drawRoundRect(color, Offset.Zero, Size(size.width, topHeight), radius)
+    drawRoundRect(color, Offset(0f, bottomTop), Size(halfWidth, size.height - bottomTop), radius)
+    drawRoundRect(color, Offset(halfWidth + gap, bottomTop), Size(halfWidth, size.height - bottomTop), radius)
   }
 }
 
@@ -230,7 +261,7 @@ private fun LayoutTile(
   }
 }
 
-@Preview(showBackground = true, showSystemUi = true, backgroundColor = 0xFF0E0E10)
+@Preview(showBackground = true, showSystemUi = true, backgroundColor = 0xFF100E0D)
 @Composable
 fun MainScreenPreview() {
   val builtIns =
