@@ -1,5 +1,6 @@
 package com.wallpaperstudio.ui.editor
 
+import androidx.lifecycle.ViewModel
 import com.wallpaperstudio.core.export.WallpaperExporter
 import com.wallpaperstudio.core.model.OffsetAxis
 import com.wallpaperstudio.core.model.Project
@@ -18,7 +19,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -134,10 +134,10 @@ class EditorViewModelTest {
   @Test
   fun closingTheEditor_discardsTheWorkingCopy() = runTest {
     val (original, viewModel) = editorFor()
-    val clear = viewModel.javaClass.superclass.getDeclaredMethod("onCleared").apply { isAccessible = true }
+    val clear = ViewModel::class.java.getDeclaredMethod("onCleared").apply { isAccessible = true }
 
     clear.invoke(viewModel)
 
-    assertTrue(repo.getProject(original.id).first() == null)
+    assertNull(repo.getProject(original.id).first())
   }
 }
