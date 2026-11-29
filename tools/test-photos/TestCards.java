@@ -24,6 +24,64 @@ public class TestCards {
       ImageIO.write(draw(c), "jpg", new File(out, c.name + ".jpg"));
       System.out.println(c.name + " " + c.w + "x" + c.h);
     }
+    // PNG, so the black stays exactly black for the app's "black turns see-through" import.
+    ImageIO.write(homeOnBlack(1080, 2340), "png", new File(out, "screen_home_on_black.png"));
+    System.out.println("screen_home_on_black 1080x2340");
+  }
+
+  /**
+   * A stand-in for a home-screen screenshot taken over a black wallpaper, for testing the
+   * editor's "Use my home screen" overlay: clock widget, a 5-column app grid, dock and search bar.
+   */
+  static BufferedImage homeOnBlack(int w, int h) {
+    BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+    Graphics2D g = img.createGraphics();
+    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+    g.setColor(Color.BLACK);
+    g.fillRect(0, 0, w, h);
+    g.setColor(Color.WHITE);
+    // Status bar and a left-aligned clock widget
+    g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 38));
+    g.drawString("14:30", 60, 70);
+    g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 190));
+    g.drawString("14:30", 70, 420);
+    g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 46));
+    g.drawString("Sunday, 29 November  ·  12°C", 80, 500);
+    // App grid: 5 columns, three rows near the bottom, a few gaps like a real home screen
+    Color[] palette = {
+      new Color(0x34B356), new Color(0x3B8CF0), new Color(0xE5486D), new Color(0xF07A2A), new Color(0x7A5AF0),
+      new Color(0x16A3B8), new Color(0xD9433B), new Color(0x2EA66B), new Color(0x6E737D), new Color(0xDCC97E),
+    };
+    String[] names = {"Phone", "Chat", "Photos", "Music", "Notes", "Maps", "Video", "Fit", "Settings", "Files"};
+    int cols = 5, icon = 150, cellW = w / cols;
+    int[][] filled = {{1, 1, 0, 1, 1}, {1, 0, 1, 1, 0}, {1, 1, 1, 1, 1}};
+    g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 34));
+    int n = 0;
+    for (int row = 0; row < filled.length; row++) {
+      int top = 1330 + row * 250;
+      for (int col = 0; col < cols; col++) {
+        if (filled[row][col] == 0) continue;
+        int x = col * cellW + (cellW - icon) / 2;
+        g.setColor(palette[n % palette.length]);
+        g.fillRoundRect(x, top, icon, icon, 70, 70);
+        g.setColor(Color.WHITE);
+        g.fillOval(x + icon / 2 - 28, top + icon / 2 - 28, 56, 56);
+        String name = names[n % names.length];
+        int tw = g.getFontMetrics().stringWidth(name);
+        g.drawString(name, col * cellW + (cellW - tw) / 2, top + icon + 44);
+        n++;
+      }
+    }
+    // Search bar and dock
+    g.setColor(new Color(0x3A3A3A));
+    g.fillRoundRect(60, 2090, w - 120, 120, 120, 120);
+    g.setColor(new Color(0xBBBBBB));
+    g.drawString("Search", 140, 2162);
+    g.setColor(Color.WHITE);
+    g.fillRoundRect(w / 2 - 70, h - 30, 140, 10, 10, 10);
+    g.dispose();
+    return img;
   }
 
   static BufferedImage draw(Card c) {

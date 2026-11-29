@@ -4,7 +4,8 @@
 
 .DESCRIPTION
   - Test Cards: 8 framing cards drawn locally by TestCards.java (grid, centre cross, coloured
-    edges, size label) in everyday and extreme shapes.
+    edges, size label) in everyday and extreme shapes, plus a mock home-screen screenshot over
+    black for trying the editor's "Use my home screen" overlay.
   - Test Photos: 20 stock photos from Lorem Picsum (https://picsum.photos, Unsplash photos, free
     to use), about 5 MB. Fixed photo ids, so every run gets the same images. Downloads are cached
     and skipped on later runs.
@@ -98,7 +99,7 @@ $targets = [ordered]@{ 'Pictures/Test Cards' = $cards }
 if (-not $CardsOnly) { $targets['Pictures/Test Photos'] = $photos }
 foreach ($dest in $targets.Keys) {
   Invoke-Adb shell mkdir -p "'/sdcard/$dest'"
-  $files = @(Get-ChildItem $targets[$dest] -Filter *.jpg)
+  $files = @(Get-ChildItem (Join-Path $targets[$dest] '*') -Include *.jpg, *.png)
   foreach ($f in $files) {
     # adb reports progress on stderr; keep it quiet unless the push fails.
     $out = & $adb @adbArgs push $f.FullName "/sdcard/$dest/$($f.Name)" 2>&1

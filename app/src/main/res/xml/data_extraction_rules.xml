@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+: back up and transfer everything the app stores, i.e. the saved layouts (presets.json). -->
+<!-- Android 12+: back up and transfer the saved layouts (presets.json), but not the user's home and
+     lock screen screenshots (files/screens/), which are personal and easy to retake. -->
 <data-extraction-rules>
-    <cloud-backup />
-    <device-transfer />
+    <cloud-backup>
+        <exclude domain="file" path="screens/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="screens/" />
+    </device-transfer>
 </data-extraction-rules>

@@ -2,6 +2,7 @@ package com.wallpaperstudio.ui.editor
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -9,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,12 +42,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -61,21 +62,26 @@ import com.wallpaperstudio.core.media.rememberFramePhotoPicker
 import com.wallpaperstudio.core.model.GridPreset
 import com.wallpaperstudio.core.model.GridSpec
 import com.wallpaperstudio.core.model.OffsetPattern
+import com.wallpaperstudio.core.model.PhoneScreen
 import com.wallpaperstudio.core.model.PhotoTransform
 import com.wallpaperstudio.core.model.Project
+import com.wallpaperstudio.data.ScreenOverlay
+import com.wallpaperstudio.data.ScreenOverlayRepository
 import com.wallpaperstudio.domain.grid.GridLayout
 import com.wallpaperstudio.ui.canvas.WallpaperCanvas
-import com.wallpaperstudio.ui.preview.PhoneScreen
 import com.wallpaperstudio.ui.preview.PhoneScreenOverlay
 import com.wallpaperstudio.ui.theme.AppIcons
 import com.wallpaperstudio.ui.theme.ButtonBorderWidth
 import com.wallpaperstudio.ui.theme.filledButtonBorder
+import kotlinx.coroutines.launch
 
 private enum class EditorMode(val label: String) {
   PHOTOS("Photos"),
   LAYOUT("Edit"),
-  PREVIEW("Preview"),
 }
+
+/** The phone UI is drawn slightly see-through so the frames and photos under it stay visible. */
+private const val OVERLAY_ALPHA = 0.85f
 
 @Composable
 fun EditorScreen(
@@ -91,8 +97,11 @@ fun EditorScreen(
         AppGraph.appScope,
       )
     },
+  screenOverlays: ScreenOverlayRepository = AppGraph.screenOverlayRepository,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val overlays by screenOverlays.overlays.collectAsStateWithLifecycle()
+  val scope = rememberCoroutineScope()
   val exportState by viewModel.exportState.collectAsStateWithLifecycle()
   val unsavedLayout by viewModel.hasUnsavedLayoutChanges.collectAsStateWithLifecycle()
   val context = LocalContext.current
@@ -158,6 +167,18 @@ fun EditorScreen(
           viewModel.updateSourceLayout()
           Toast.makeText(context, "Layout updated", Toast.LENGTH_SHORT).show()
         },
+        overlays = overlays,
+        onImportScreen = { screen, uri ->
+          scope.launch {
+            try {
+              screenOverlays.import(screen, uri)
+              Toast.makeText(context, "Your ${screen.label.lowercase()} screen is set up", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+              Toast.makeText(context, "Couldn't use that screenshot", Toast.LENGTH_LONG).show()
+            }
+          }
+        },
+        onRemoveScreens = { scope.launch { PhoneScreen.entries.forEach { screenOverlays.remove(it) } } },
       )
   }
 }
@@ -177,12 +198,14 @@ private fun EditorContent(
   onExport: () -> Unit,
   onSaveNew: (name: String) -> Unit,
   onUpdateSource: () -> Unit,
+  overlays: Map<PhoneScreen, ScreenOverlay>,
+  onImportScreen: (PhoneScreen, Uri) -> Unit,
+  onRemoveScreens: () -> Unit,
 ) {
   var mode by rememberSaveable { mutableStateOf(EditorMode.PHOTOS) }
   var tab by rememberSaveable { mutableStateOf(LayoutTab.GRID) }
-  var phoneScreen by rememberSaveable { mutableStateOf(PhoneScreen.HOME) }
-  // Preview: holding the canvas hides the phone UI to compare with the bare wallpaper.
-  var peeking by remember { mutableStateOf(false) }
+  // The phone UI drawn over the canvas while editing, so the layout can be fitted around it.
+  var overlayScreen by rememberSaveable { mutableStateOf<PhoneScreen?>(null) }
   // Join selects single cells; Shift (manual) selects whole columns/rows. Both reset on tab change.
   var rawSelection by remember { mutableStateOf(emptySet<String>()) }
   var shiftLines by remember { mutableStateOf(emptySet<Int>()) }
@@ -221,6 +244,17 @@ private fun EditorContent(
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f),
       )
+      PhoneOverlayButton(
+        shown = overlayScreen,
+        mine = overlays.keys,
+        onShow = { overlayScreen = it },
+        onImport = { screen, uri ->
+          overlayScreen = screen
+          onImportScreen(screen, uri)
+        },
+        onRemoveMine = onRemoveScreens,
+      )
+      Spacer(Modifier.width(8.dp))
       if (grid != null) {
         ModeSwitch(mode) {
           mode = it
@@ -234,24 +268,15 @@ private fun EditorContent(
       contentAlignment = Alignment.Center,
     ) {
       val editingLayout = mode == EditorMode.LAYOUT
-      val previewing = mode == EditorMode.PREVIEW
       WallpaperCanvas(
         project = project,
-        modifier =
-          if (!previewing) Modifier
-          else
-            Modifier.pointerInput(Unit) {
-              detectTapGestures(
-                onPress = {
-                  peeking = true
-                  tryAwaitRelease()
-                  peeking = false
-                }
-              )
-            },
-        interactive = !previewing,
-        showAddHints = mode == EditorMode.PHOTOS,
-        overlay = if (previewing && !peeking) { { PhoneScreenOverlay(phoneScreen) } } else null,
+        interactive = true,
+        showAddHints = !editingLayout,
+        // Touches pass straight through the overlay to the frames beneath it.
+        overlay =
+          overlayScreen?.let { screen ->
+            { PhoneScreenOverlay(screen, overlays[screen], Modifier.alpha(OVERLAY_ALPHA)) }
+          },
         selectedFrameIds =
           when {
             !editingLayout || grid == null -> emptySet()
@@ -271,11 +296,10 @@ private fun EditorContent(
             }
           }
         },
-        onFrameLongClick = { frame -> if (mode == EditorMode.PHOTOS) onRemovePhoto(frame.id) },
-        onPhotoAdjust = if (mode != EditorMode.PHOTOS) null else { frame, t -> onAdjustPhoto(frame.id, t) },
+        onFrameLongClick = { frame -> if (!editingLayout) onRemovePhoto(frame.id) },
+        onPhotoAdjust = if (editingLayout) null else { frame, t -> onAdjustPhoto(frame.id, t) },
         onFrameDoubleClick =
-          if (mode != EditorMode.PHOTOS) null
-          else { frame -> if (project.photoForFrame(frame.id) != null) onResetPhoto(frame.id) },
+          if (editingLayout) null else { frame -> if (project.photoForFrame(frame.id) != null) onResetPhoto(frame.id) },
       )
     }
 
@@ -304,25 +328,14 @@ private fun EditorContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        if (mode == EditorMode.PREVIEW) {
-          Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PhoneScreenSwitch(phoneScreen) { phoneScreen = it }
-            Text(
-              "Hold the preview to hide the icons",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-        } else {
-          Text(
-            text =
-              if (project.photos.isEmpty()) "Tap a frame to add a photo"
-              else "Drag or pinch to frame · Tap to replace · Hold to remove",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-          )
-        }
+        Text(
+          text =
+            if (project.photos.isEmpty()) "Tap a frame to add a photo"
+            else "Drag or pinch to frame · Tap to replace · Hold to remove",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.weight(1f),
+        )
         ExportButton(
           exporting = exporting,
           enabled = project.photos.isNotEmpty(),
@@ -412,10 +425,6 @@ private fun EditorContent(
 @Composable
 private fun ModeSwitch(mode: EditorMode, onChange: (EditorMode) -> Unit) =
   PillSwitch(EditorMode.entries, mode, { it.label }, onChange)
-
-@Composable
-private fun PhoneScreenSwitch(screen: PhoneScreen, onChange: (PhoneScreen) -> Unit) =
-  PillSwitch(PhoneScreen.entries, screen, { it.label }, onChange)
 
 /**
  * A compact switch: options sit in one outlined pill, each only as wide as its label, and the

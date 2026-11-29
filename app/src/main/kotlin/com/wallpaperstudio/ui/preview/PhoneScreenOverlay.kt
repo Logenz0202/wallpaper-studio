@@ -1,7 +1,9 @@
 package com.wallpaperstudio.ui.preview
 
+import android.graphics.BitmapFactory
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,12 +30,15 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -41,25 +48,37 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import com.wallpaperstudio.core.model.PhoneScreen
+import com.wallpaperstudio.data.ScreenOverlay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-/** Which system screen to draw over the wallpaper. */
-enum class PhoneScreen(val label: String) {
-  HOME("Home"),
-  LOCK("Lock"),
-}
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * A stand-in for the phone's own UI drawn over a wallpaper preview: status bar, clock, app icons,
- * dock and so on, so you can see which parts of the photos stay visible.
+ * The phone's own UI drawn over a wallpaper preview, so a layout can be fitted around it.
  *
- * Fills its parent, which must be the canvas. Everything is laid out in "phone dp" and scaled to
- * the canvas width, so the overlay keeps a real phone's proportions at any preview size.
+ * Shows the user's own screenshot when they've added one ([custom]); otherwise a generic stand-in
+ * with a status bar, clock, app icons and dock (or the lock screen's clock and shortcuts).
+ *
+ * Fills its parent, which must be the canvas, and never handles touches, so frames underneath stay
+ * usable. The stand-in is laid out in "phone dp" and scaled to the canvas width, so it keeps a real
+ * phone's proportions at any preview size.
  */
 @Composable
-fun PhoneScreenOverlay(screen: PhoneScreen, modifier: Modifier = Modifier) {
+fun PhoneScreenOverlay(screen: PhoneScreen, custom: ScreenOverlay?, modifier: Modifier = Modifier) {
+  if (custom != null) {
+    val image by
+      produceState<ImageBitmap?>(null, custom) {
+        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(custom.file.path)?.asImageBitmap() }
+      }
+    image?.let {
+      // Stretched to the canvas: a screenshot of the target phone has exactly its proportions.
+      Image(it, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = modifier.fillMaxSize())
+    }
+    return
+  }
   BoxWithConstraints(modifier.fillMaxSize()) {
     val scale = PhoneScale(maxWidth.value / PHONE_WIDTH_DP, LocalDensity.current)
     val time = rememberClockTexts()

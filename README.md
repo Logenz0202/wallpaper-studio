@@ -18,9 +18,11 @@ an editable grid you can reshape and save as your own.
   asked whether to save layout changes when leaving the editor.
 - **Photo framing:** pinch and drag to pick which part of a photo fills its frame; double-tap to
   reset. Photos always cover their frame with no gaps. Up to 12 photos per layout.
-- **Home and lock screen preview:** see the wallpaper behind a mock phone UI (status bar, clock,
-  app icons and dock, or the lock screen's big clock and shortcuts) to check that faces and
-  details stay visible. Hold the preview to hide the mock UI and compare.
+- **Fit it around your apps:** the phone button in the editor shows your home or lock screen over
+  the canvas while you edit the layout and frame photos (touches go straight through to the
+  frames). It uses a generic mock until you add your own: take a screenshot of your home or lock
+  screen over a plain black wallpaper, choose it in the app, and the black turns see-through,
+  leaving exactly your icons, widgets and clock.
 - **Device-true canvas:** previews and exports use the target phone's exact resolution and display
   corners (currently the Galaxy A56, 1080 × 2340).
 - **Export:** renders a JPEG at full resolution to `Pictures/Wallpaper Studio`.
@@ -30,6 +32,10 @@ an editable grid you can reshape and save as your own.
 The app stores **layouts only**. Photos are referenced from the system photo picker for the
 current session and never copied, cached or kept with long-lived permissions. A wallpaper's
 working copy is discarded when you leave the editor.
+
+The one exception is opt-in: if you add your own home or lock screen screenshot, the app keeps a
+private copy so you don't have to add it again. It's excluded from backups and can be removed from
+the phone-button menu at any time.
 
 ## Planned
 
@@ -54,7 +60,7 @@ app/src/main/kotlin/com/wallpaperstudio/
   domain/grid/      grid → frames, shifting and merge rules
   domain/photo/     zoom/pan framing maths
   domain/templates/ built-in layouts
-  data/             saved layouts (JSON in app storage), in-memory working copies
+  data/             saved layouts (JSON), your home/lock screenshots, in-memory working copies
   ui/               main screen, editor, canvas, home/lock screen preview, theme
 tools/test-photos/  script that fills a device's gallery with test images
 ```
@@ -86,7 +92,8 @@ This puts two albums in the device's gallery:
 - **Test Cards:** 8 framing cards drawn locally by [TestCards.java](tools/test-photos/TestCards.java):
   a 10% grid, centre cross, size label, corner labels and coloured edges (red top, green right,
   blue bottom, yellow left), in everyday and extreme shapes from 300 px to 6000 px. Handy for
-  checking that zoom/pan limits and exports match the preview exactly.
+  checking that zoom/pan limits and exports match the preview exactly. Also a mock home-screen
+  screenshot over black (`screen_home_on_black.png`) for trying "Use my home screen".
 - **Test Photos:** 20 stock photos (portrait, landscape, square) from
   [Lorem Picsum](https://picsum.photos), about 5 MB, cached after the first download.
 
