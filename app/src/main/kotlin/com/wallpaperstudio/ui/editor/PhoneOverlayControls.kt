@@ -4,14 +4,12 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,7 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.wallpaperstudio.core.model.PhoneScreen
 import com.wallpaperstudio.ui.theme.AppIcons
-import com.wallpaperstudio.ui.theme.ButtonBorderWidth
+import com.wallpaperstudio.ui.theme.BorderedIconContent
+import com.wallpaperstudio.ui.theme.filledButtonBorder
 
 /**
  * Header button for the phone-UI overlay: shows a phone when off, a house or a padlock when the
@@ -69,15 +68,14 @@ fun PhoneOverlayButton(
       }
     } else {
       // A coloured button, so it gets the border in its text colour like the others.
-      FilledIconButton(
-        onClick = { menuOpen = true },
-        modifier = Modifier.border(ButtonBorderWidth, MaterialTheme.colorScheme.onPrimary, CircleShape),
-      ) {
-        Icon(
-          if (shown == PhoneScreen.HOME) AppIcons.Home else AppIcons.Lock,
-          contentDescription = description,
-          modifier = Modifier.size(20.dp),
-        )
+      FilledIconButton(onClick = { menuOpen = true }) {
+        BorderedIconContent(filledButtonBorder()) {
+          Icon(
+            if (shown == PhoneScreen.HOME) AppIcons.Home else AppIcons.Lock,
+            contentDescription = description,
+            modifier = Modifier.size(20.dp),
+          )
+        }
       }
     }
 

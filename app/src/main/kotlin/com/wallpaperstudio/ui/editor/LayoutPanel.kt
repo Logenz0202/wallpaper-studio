@@ -1,7 +1,7 @@
 package com.wallpaperstudio.ui.editor
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,12 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
@@ -31,16 +28,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wallpaperstudio.core.model.GridSpec
 import com.wallpaperstudio.core.model.OffsetAxis
 import com.wallpaperstudio.core.model.OffsetPattern
 import com.wallpaperstudio.domain.grid.GridLayout
-import com.wallpaperstudio.ui.theme.AppIcons
 import com.wallpaperstudio.ui.theme.filledButtonBorder
-import com.wallpaperstudio.ui.theme.tonalButtonBorder
 import kotlin.math.roundToInt
 
 /** The layout editor's sections. Each one decides what tapping a cell on the preview does. */
@@ -83,7 +81,7 @@ internal fun LayoutPanel(
         onSelect = onTabChange,
         modifier = Modifier.weight(1f),
       )
-      FilledTonalButton(onClick = onSave, border = tonalButtonBorder()) { Text("Save") }
+      Button(onClick = onSave, border = filledButtonBorder()) { Text("Save") }
     }
 
     Column(
@@ -118,21 +116,22 @@ private fun GridSection(grid: GridSpec, onGridChange: ((GridSpec) -> GridSpec) -
 private fun Stepper(label: String, value: Int, canAdd: Boolean, onChange: (Int) -> Unit) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-    StepButton(AppIcons.Remove, "Fewer ${label.lowercase()}", enabled = value > 1) { onChange(value - 1) }
+    StepButton(plus = false, "Fewer ${label.lowercase()}", enabled = value > 1) { onChange(value - 1) }
     Text("$value", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-    StepButton(AppIcons.Add, "More ${label.lowercase()}", enabled = canAdd) { onChange(value + 1) }
+    StepButton(plus = true, "More ${label.lowercase()}", enabled = canAdd) { onChange(value + 1) }
   }
 }
 
+/** A bare, bold orange + or − with the standard 48 dp touch area. */
 @Composable
-private fun StepButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
-  val border = tonalButtonBorder(enabled)
-  FilledTonalIconButton(
-    onClick = onClick,
-    enabled = enabled,
-    modifier = if (border != null) Modifier.border(border, CircleShape) else Modifier,
-  ) {
-    Icon(icon, contentDescription = description, modifier = Modifier.size(18.dp))
+private fun StepButton(plus: Boolean, description: String, enabled: Boolean, onClick: () -> Unit) {
+  val color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+  IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
+    Canvas(Modifier.size(18.dp)) {
+      val stroke = 3.dp.toPx()
+      drawLine(color, Offset(0f, center.y), Offset(size.width, center.y), stroke, StrokeCap.Round)
+      if (plus) drawLine(color, Offset(center.x, 0f), Offset(center.x, size.height), stroke, StrokeCap.Round)
+    }
   }
 }
 
