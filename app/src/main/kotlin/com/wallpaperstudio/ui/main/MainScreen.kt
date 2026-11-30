@@ -1,6 +1,5 @@
 package com.wallpaperstudio.ui.main
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,11 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -191,7 +189,7 @@ private fun LazyGridScope.fullWidth(content: @Composable () -> Unit) =
 private fun Header() {
   Column {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      LogoMark(MaterialTheme.colorScheme.primary, Modifier.size(width = 21.dp, height = 30.dp))
+      LogoMark(MaterialTheme.colorScheme.primary, Modifier.size(width = 19.dp, height = 32.dp))
       Text(
         text = stringResource(R.string.app_name),
         style = MaterialTheme.typography.headlineSmall,
@@ -207,19 +205,10 @@ private fun Header() {
   }
 }
 
-/** The app's mark: a tiny phone-shaped collage, one big frame over two small ones. */
+/** The app's mark, as on the launcher icon: a phone outline with "WS". */
 @Composable
 private fun LogoMark(color: Color, modifier: Modifier = Modifier) {
-  Canvas(modifier) {
-    val gap = size.minDimension * 0.1f
-    val radius = CornerRadius(size.minDimension * 0.14f)
-    val topHeight = (size.height - gap) * 0.55f
-    val bottomTop = topHeight + gap
-    val halfWidth = (size.width - gap) / 2f
-    drawRoundRect(color, Offset.Zero, Size(size.width, topHeight), radius)
-    drawRoundRect(color, Offset(0f, bottomTop), Size(halfWidth, size.height - bottomTop), radius)
-    drawRoundRect(color, Offset(halfWidth + gap, bottomTop), Size(halfWidth, size.height - bottomTop), radius)
-  }
+  Icon(painterResource(R.drawable.logo_mark), contentDescription = null, modifier = modifier, tint = color)
 }
 
 @Composable
