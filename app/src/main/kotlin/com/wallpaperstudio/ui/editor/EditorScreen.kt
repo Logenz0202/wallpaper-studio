@@ -68,6 +68,7 @@ import com.wallpaperstudio.core.model.PhotoTransform
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.data.ScreenOverlay
 import com.wallpaperstudio.core.export.ExportOptions
+import com.wallpaperstudio.core.export.WallpaperTarget
 import com.wallpaperstudio.data.ExportPreferences
 import com.wallpaperstudio.data.ScreenImportResult
 import com.wallpaperstudio.data.ScreenOverlayRepository
@@ -99,6 +100,7 @@ fun EditorScreen(
         AppGraph.presetRepository,
         AppGraph.exporter,
         AppGraph.appScope,
+        AppGraph.wallpaperSetter,
       )
     },
   screenOverlays: ScreenOverlayRepository = AppGraph.screenOverlayRepository,
@@ -137,8 +139,18 @@ fun EditorScreen(
         Toast.makeText(context, "Saved to Pictures/Wallpaper Studio", Toast.LENGTH_SHORT).show()
         viewModel.dismissExportResult()
       }
+      is ExportState.Applied -> {
+        val where =
+          when (s.target) {
+            WallpaperTarget.HOME -> "home screen"
+            WallpaperTarget.LOCK -> "lock screen"
+            WallpaperTarget.BOTH -> "home and lock screens"
+          }
+        Toast.makeText(context, "Wallpaper set on your $where", Toast.LENGTH_SHORT).show()
+        viewModel.dismissExportResult()
+      }
       is ExportState.Failed -> {
-        Toast.makeText(context, "Export failed: ${s.message}", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Failed: ${s.message}", Toast.LENGTH_LONG).show()
         viewModel.dismissExportResult()
       }
       else -> Unit
@@ -167,6 +179,7 @@ fun EditorScreen(
         onResetPhoto = viewModel::resetPhotoFraming,
         onGridChange = viewModel::updateGrid,
         onExport = startExport,
+        onSetWallpaper = viewModel::setWallpaper,
         onSaveNew = { name ->
           viewModel.saveAsNewLayout(name)
           Toast.makeText(context, "Saved \"$name\" to custom layouts", Toast.LENGTH_SHORT).show()
@@ -196,6 +209,7 @@ private fun EditorContent(
   onResetPhoto: (frameId: String) -> Unit,
   onGridChange: ((GridSpec) -> GridSpec) -> Unit,
   onExport: (ExportOptions) -> Unit,
+  onSetWallpaper: (ExportOptions, WallpaperTarget) -> Unit,
   onSaveNew: (name: String) -> Unit,
   onUpdateSource: () -> Unit,
   overlays: Map<PhoneScreen, ScreenOverlay>,
@@ -215,7 +229,8 @@ private fun EditorContent(
   // Both the back arrow and the system back gesture ask first if the layout has unsaved changes.
   val requestBack = { if (unsavedLayout) confirmLeave = true else onBack() }
   BackHandler(enabled = unsavedLayout) { confirmLeave = true }
-  var confirmEmptyExport by remember { mutableStateOf(false) }
+  // Saving or setting the wallpaper with empty frames asks first; this is what runs on "Continue".
+  var afterEmptyFramesConfirmed by remember { mutableStateOf<(() -> Unit)?>(null) }
   // Background is picked in the export sheet, the last step; the editor itself stays black.
   var showExportSheet by rememberSaveable { mutableStateOf(false) }
   var exportBackground by rememberSaveable { mutableLongStateOf(BackgroundSwatches.first().argb) }
@@ -416,31 +431,37 @@ private fun EditorContent(
         matchHomeZoom = it
         exportPreferences.matchHomeZoom = it
       },
-      onExport = {
+      onSave = {
         showExportSheet = false
-        if (emptyFrames > 0) confirmEmptyExport = true else onExport(exportOptions)
+        val save = { onExport(exportOptions) }
+        if (emptyFrames > 0) afterEmptyFramesConfirmed = save else save()
+      },
+      onSetWallpaper = { target ->
+        showExportSheet = false
+        val apply = { onSetWallpaper(exportOptions, target) }
+        if (emptyFrames > 0) afterEmptyFramesConfirmed = apply else apply()
       },
       onDismiss = { showExportSheet = false },
     )
   }
 
-  if (confirmEmptyExport) {
+  afterEmptyFramesConfirmed?.let { proceed ->
     AlertDialog(
-      onDismissRequest = { confirmEmptyExport = false },
+      onDismissRequest = { afterEmptyFramesConfirmed = null },
       containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
       title = { Text(if (emptyFrames == 1) "1 frame is empty" else "$emptyFrames frames are empty") },
-      text = { Text("Empty frames are left out and show the background. Export anyway?") },
+      text = { Text("Empty frames are left out and show the background. Continue anyway?") },
       confirmButton = {
         TextButton(
           onClick = {
-            confirmEmptyExport = false
-            onExport(exportOptions)
+            afterEmptyFramesConfirmed = null
+            proceed()
           }
         ) {
-          Text("Export")
+          Text("Continue")
         }
       },
-      dismissButton = { TextButton(onClick = { confirmEmptyExport = false }) { Text("Cancel") } },
+      dismissButton = { TextButton(onClick = { afterEmptyFramesConfirmed = null }) { Text("Cancel") } },
     )
   }
 }
@@ -502,7 +523,7 @@ private fun ExportButton(exporting: Boolean, enabled: Boolean, onClick: () -> Un
         color = MaterialTheme.colorScheme.onPrimary,
       )
       Spacer(Modifier.width(8.dp))
-      Text("Exporting")
+      Text("Working")
     } else {
       Text("Export")
     }

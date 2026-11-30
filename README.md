@@ -25,11 +25,13 @@ an editable grid you can reshape and save as your own.
   leaving exactly your icons, widgets and clock.
 - **Device-true canvas:** previews and exports use the exact screen resolution and display corners
   of the phone the app runs on, so an exported wallpaper fits with nothing to scroll or crop.
-- **Export:** pick a background colour as the last step (it fills the gaps, margins and any empty
-  frames; editing always happens on black), then it renders a JPEG at full resolution to
+- **Set as wallpaper or save:** pick a background colour as the last step (it fills the gaps,
+  margins and any empty frames; editing always happens on black), then set the result straight
+  onto the home screen, the lock screen or both, or save a full-resolution JPEG to
   `Pictures/Wallpaper Studio`. On phones whose home screen enlarges the wallpaper (stock Android
-  zooms it 10% so it can zoom out behind the app drawer), the export is shrunk to match, so the
-  home screen looks exactly like the editor. This can be switched off in the export sheet.
+  zooms it 10% so it can zoom out behind the app drawer), the home-screen image is shrunk to
+  match, so it looks exactly like the editor, while the lock screen gets it at exact size. This
+  can be switched off in the export sheet.
 
 ### Privacy by design
 
@@ -43,7 +45,6 @@ the phone-button menu at any time.
 
 ## Planned
 
-- **Set as wallpaper:** apply the result to the home and/or lock screen straight from the app.
 - **Free positioning:** place and size frames by hand, outside the grid.
 - **Target device choice:** design for another phone than the one the app runs on.
 

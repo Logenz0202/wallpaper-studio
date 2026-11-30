@@ -15,14 +15,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.wallpaperstudio.core.export.WallpaperTarget
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.ui.canvas.WallpaperCanvas
 import com.wallpaperstudio.ui.theme.filledButtonBorder
@@ -74,7 +82,10 @@ fun ExportSheet(
   homeZoom: Float,
   matchHomeZoom: Boolean,
   onMatchHomeZoomChange: (Boolean) -> Unit,
-  onExport: () -> Unit,
+  /** Save the image to Pictures/Wallpaper Studio. */
+  onSave: () -> Unit,
+  /** Apply it as the phone's wallpaper straight away. */
+  onSetWallpaper: (WallpaperTarget) -> Unit,
   onDismiss: () -> Unit,
 ) {
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -122,8 +133,35 @@ fun ExportSheet(
         HomeZoomSwitch(homeZoom, matchHomeZoom, onMatchHomeZoomChange)
       }
       Spacer(Modifier.height(4.dp))
-      Button(onClick = onExport, border = filledButtonBorder(), modifier = Modifier.fillMaxWidth()) {
-        Text("Export wallpaper")
+      Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(onClick = onSave, modifier = Modifier.weight(1f)) { Text("Save to gallery") }
+        SetWallpaperButton(onSetWallpaper, Modifier.weight(1f))
+      }
+    }
+  }
+}
+
+/** Asks which screen(s) before applying. */
+@Composable
+private fun SetWallpaperButton(onSet: (WallpaperTarget) -> Unit, modifier: Modifier = Modifier) {
+  var choosing by remember { mutableStateOf(false) }
+  Box(modifier) {
+    Button(onClick = { choosing = true }, border = filledButtonBorder(), modifier = Modifier.fillMaxWidth()) {
+      Text("Set as wallpaper")
+    }
+    DropdownMenu(
+      expanded = choosing,
+      onDismissRequest = { choosing = false },
+      containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    ) {
+      WallpaperTarget.entries.forEach { target ->
+        DropdownMenuItem(
+          text = { Text(target.label) },
+          onClick = {
+            choosing = false
+            onSet(target)
+          },
+        )
       }
     }
   }
@@ -140,8 +178,8 @@ private fun HomeZoomSwitch(homeZoom: Float, checked: Boolean, onCheckedChange: (
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Text("Match home screen zoom", style = MaterialTheme.typography.bodyLarge)
       Text(
-        "This phone shows the home-screen wallpaper $percent% larger. The export is shrunk to " +
-          "match, so it looks exactly like this. Turn off if your sides look too wide.",
+        "This phone shows the home-screen wallpaper $percent% larger. The home-screen image is " +
+          "shrunk to match, so it looks exactly like this. Turn off if your sides look too wide.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )

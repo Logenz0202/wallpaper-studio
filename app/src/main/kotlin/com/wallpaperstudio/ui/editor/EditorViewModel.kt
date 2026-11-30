@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wallpaperstudio.core.export.ExportOptions
 import com.wallpaperstudio.core.export.WallpaperExporter
+import com.wallpaperstudio.core.export.WallpaperSetter
+import com.wallpaperstudio.core.export.WallpaperTarget
 import com.wallpaperstudio.core.model.GridPreset
 import com.wallpaperstudio.core.model.GridSpec
 import com.wallpaperstudio.core.model.PhotoTransform
@@ -29,6 +31,7 @@ class EditorViewModel(
   private val exporter: WallpaperExporter,
   /** Outlives this ViewModel: saves must finish even if the editor closes right after. */
   private val appScope: CoroutineScope,
+  private val wallpaperSetter: WallpaperSetter,
 ) : ViewModel() {
 
   val uiState: StateFlow<EditorUiState> =
@@ -114,6 +117,22 @@ class EditorViewModel(
     }
   }
 
+  /** Render with the export sheet's [options] and apply it as the wallpaper of [target]. */
+  fun setWallpaper(options: ExportOptions, target: WallpaperTarget) {
+    if (_export.value is ExportState.Working) return
+    _export.value = ExportState.Working
+    viewModelScope.launch {
+      _export.value =
+        try {
+          val project = repository.getProject(projectId).first() ?: error("Project not found")
+          wallpaperSetter.set(project, options, target)
+          ExportState.Applied(target)
+        } catch (e: Exception) {
+          ExportState.Failed(e.message ?: "Couldn't set the wallpaper")
+        }
+    }
+  }
+
   fun dismissExportResult() {
     if (_export.value !is ExportState.Working) _export.value = ExportState.Idle
   }
@@ -143,6 +162,9 @@ sealed interface ExportState {
   data object Working : ExportState
 
   data class Done(val uri: Uri) : ExportState
+
+  /** Set as the phone's wallpaper on [target]. */
+  data class Applied(val target: WallpaperTarget) : ExportState
 
   data class Failed(val message: String) : ExportState
 }

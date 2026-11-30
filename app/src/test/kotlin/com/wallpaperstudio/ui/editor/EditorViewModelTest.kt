@@ -3,6 +3,8 @@ package com.wallpaperstudio.ui.editor
 import androidx.lifecycle.ViewModel
 import com.wallpaperstudio.core.export.ExportOptions
 import com.wallpaperstudio.core.export.WallpaperExporter
+import com.wallpaperstudio.core.export.WallpaperSetter
+import com.wallpaperstudio.core.export.WallpaperTarget
 import com.wallpaperstudio.core.model.OffsetAxis
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.data.InMemoryPresetRepository
@@ -35,9 +37,30 @@ class EditorViewModelTest {
   private suspend fun TestScope.editorFor(
     project: Project = LayoutTemplates.createProject("Cascade", LayoutTemplates.cascade),
     exporter: WallpaperExporter = WallpaperExporter { _, _ -> error("not used") },
+    setter: WallpaperSetter = WallpaperSetter { _, _, _ -> error("not used") },
   ): Pair<Project, EditorViewModel> {
     repo.saveProject(project)
-    return project to EditorViewModel(project.id, repo, presets, exporter, CoroutineScope(Dispatchers.Main))
+    return project to EditorViewModel(project.id, repo, presets, exporter, CoroutineScope(Dispatchers.Main), setter)
+  }
+
+  @Test
+  fun setWallpaper_passesTheTargetAndOptions_andReportsIt() = runTest {
+    var applied: Pair<ExportOptions, WallpaperTarget>? = null
+    val (_, viewModel) = editorFor(setter = { _, options, target -> applied = options to target })
+
+    viewModel.setWallpaper(ExportOptions(background = 0xFF1B2A41, homeZoom = 1.1f), WallpaperTarget.BOTH)
+
+    assertEquals(ExportOptions(0xFF1B2A41, 1.1f) to WallpaperTarget.BOTH, applied)
+    assertEquals(ExportState.Applied(WallpaperTarget.BOTH), viewModel.exportState.value)
+  }
+
+  @Test
+  fun setWallpaper_reportsFailures() = runTest {
+    val (_, viewModel) = editorFor(setter = { _, _, _ -> error("not allowed") })
+
+    viewModel.setWallpaper(ExportOptions(), WallpaperTarget.HOME)
+
+    assertEquals(ExportState.Failed("not allowed"), viewModel.exportState.value)
   }
 
   @Test

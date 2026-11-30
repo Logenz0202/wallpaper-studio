@@ -2,7 +2,9 @@ package com.wallpaperstudio
 
 import android.content.Context
 import com.wallpaperstudio.core.export.GalleryWallpaperExporter
+import com.wallpaperstudio.core.export.SystemWallpaperSetter
 import com.wallpaperstudio.core.export.WallpaperExporter
+import com.wallpaperstudio.core.export.WallpaperSetter
 import com.wallpaperstudio.core.model.CanvasSpec
 import com.wallpaperstudio.data.ExportPreferences
 import com.wallpaperstudio.data.FilePresetRepository
@@ -31,7 +33,12 @@ object AppGraph {
 
   val projectRepository: ProjectRepository by lazy { InMemoryProjectRepository() }
 
-  val exporter: WallpaperExporter by lazy { GalleryWallpaperExporter(appContext) }
+  private val galleryExporter by lazy { GalleryWallpaperExporter(appContext) }
+
+  val exporter: WallpaperExporter
+    get() = galleryExporter
+
+  val wallpaperSetter: WallpaperSetter by lazy { SystemWallpaperSetter(appContext, galleryExporter) }
 
   val exportPreferences: ExportPreferences by lazy {
     ExportPreferences(appContext.getSharedPreferences("export", Context.MODE_PRIVATE))
