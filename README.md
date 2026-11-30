@@ -23,8 +23,8 @@ an editable grid you can reshape and save as your own.
   frames). It uses a generic mock until you add your own: take a screenshot of your home or lock
   screen over a plain black wallpaper, choose it in the app, and the black turns see-through,
   leaving exactly your icons, widgets and clock.
-- **Device-true canvas:** previews and exports use the target phone's exact resolution and display
-  corners (currently the Galaxy A56, 1080 × 2340).
+- **Device-true canvas:** previews and exports use the exact screen resolution and display corners
+  of the phone the app runs on, so an exported wallpaper fits with nothing to scroll or crop.
 - **Export:** pick a background colour as the last step (it fills the gaps, margins and any empty
   frames; editing always happens on black), then it renders a JPEG at full resolution to
   `Pictures/Wallpaper Studio`.
@@ -43,7 +43,7 @@ the phone-button menu at any time.
 
 - **Set as wallpaper:** apply the result to the home and/or lock screen straight from the app.
 - **Free positioning:** place and size frames by hand, outside the grid.
-- **Target device choice:** pick a phone, or follow the device the app runs on.
+- **Target device choice:** design for another phone than the one the app runs on.
 
 ## Tech stack
 
