@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="graphite">#FF100E0D</color>
+    <!-- Launcher icon: a slightly raised graphite, so the icon still reads on black home screens. -->
+    <color name="launcher_graphite">#FF1E1B19</color>
+    <color name="launcher_orange">#FFFA7C20</color>
 </resources>
