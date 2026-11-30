@@ -23,3 +23,8 @@ Thumbs.db
 
 # Private planning
 roadmap.md
+
+# Release signing: the key and its passwords never go in the repo
+keystore.properties
+*.jks
+*.keystore

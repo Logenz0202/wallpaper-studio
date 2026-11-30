@@ -84,6 +84,27 @@ platform 37.
 On Windows use `gradlew.bat`. If `java` isn't found, set `JAVA_HOME` to Android Studio's `jbr`
 folder.
 
+### Release APK
+
+Release builds are signed with your own key, read from `keystore.properties` in the project root.
+That file and the key are git-ignored and stay on your machine.
+
+1. Create the key once, outside the project, with the `keytool` that ships in Android Studio's
+   `jbr\bin`. It asks for a password and a name:
+
+   ```powershell
+   New-Item -ItemType Directory -Force "$HOME\keys" | Out-Null
+   & "$env:LOCALAPPDATA\Programs\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore "$HOME\keys\wallpaper-studio.jks" -alias wallpaper-studio -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. Copy `keystore.properties.example` to `keystore.properties` and fill in the path and passwords.
+3. Build: `./gradlew assembleRelease`. The signed APK is
+   `app/build/outputs/apk/release/app-release.apk`.
+
+**Back up the `.jks` file and its password.** Every update must be signed with the same key: lose
+it and installed copies can't be updated, only uninstalled and reinstalled. Raise `versionCode` in
+`app/build.gradle.kts` for each build you hand out.
+
 ### Test photos
 
 A fresh emulator has an empty gallery. With the emulator running (or one phone connected), run:
