@@ -25,7 +25,9 @@ an editable grid you can reshape and save as your own.
   leaving exactly your icons, widgets and clock.
 - **Device-true canvas:** previews and exports use the target phone's exact resolution and display
   corners (currently the Galaxy A56, 1080 × 2340).
-- **Export:** renders a JPEG at full resolution to `Pictures/Wallpaper Studio`.
+- **Export:** pick a background colour as the last step (it fills the gaps, margins and any empty
+  frames; editing always happens on black), then it renders a JPEG at full resolution to
+  `Pictures/Wallpaper Studio`.
 
 ### Privacy by design
 

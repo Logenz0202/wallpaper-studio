@@ -25,8 +25,10 @@ object PhotoFraming {
     if (cellW <= 0f || cellH <= 0f || imageW <= 0f || imageH <= 0f) return t
     val zoom = t.scale.coerceIn(1f, MAX_ZOOM)
     val (w, h) = relativeSize(cellW, cellH, imageW, imageH, zoom)
-    val maxX = (w - 1f) / 2f
-    val maxY = (h - 1f) / 2f
+    // Never below 0: when the photo exactly covers a side, rounding can leave w or h a hair under
+    // 1, which would make the pan range empty.
+    val maxX = max(0f, (w - 1f) / 2f)
+    val maxY = max(0f, (h - 1f) / 2f)
     return t.copy(scale = zoom, panOffsetX = t.panOffsetX.coerceIn(-maxX, maxX), panOffsetY = t.panOffsetY.coerceIn(-maxY, maxY))
   }
 

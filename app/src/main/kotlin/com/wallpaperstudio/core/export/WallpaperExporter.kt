@@ -32,8 +32,11 @@ import kotlinx.coroutines.withContext
 
 /** Turns a finished project into a wallpaper image in the user's photo gallery. */
 fun interface WallpaperExporter {
-  /** Returns the saved image's uri. */
-  suspend fun export(project: Project): Uri
+  /**
+   * Returns the saved image's uri. [background] (ARGB) fills everything that isn't a photo: the
+   * gaps, margins and any empty frames. It's picked at export; editing always happens on black.
+   */
+  suspend fun export(project: Project, background: Long): Uri
 }
 
 /**
@@ -43,8 +46,8 @@ fun interface WallpaperExporter {
  */
 class GalleryWallpaperExporter(private val context: Context) : WallpaperExporter {
 
-  override suspend fun export(project: Project): Uri {
-    val bitmap = render(project)
+  override suspend fun export(project: Project, background: Long): Uri {
+    val bitmap = render(project, background)
     try {
       return withContext(Dispatchers.IO) { save(bitmap) }
     } finally {
@@ -52,13 +55,13 @@ class GalleryWallpaperExporter(private val context: Context) : WallpaperExporter
     }
   }
 
-  suspend fun render(project: Project): Bitmap {
+  suspend fun render(project: Project, background: Long): Bitmap {
     val spec = project.canvasSpec
     val width = spec.width
     val height = spec.height
     val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
-    canvas.drawColor(spec.backgroundColor.toInt())
+    canvas.drawColor(background.toInt())
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     for (frame in project.frames.sortedBy { it.zIndex }) {

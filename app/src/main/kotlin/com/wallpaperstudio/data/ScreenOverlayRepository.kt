@@ -18,6 +18,14 @@ import kotlinx.coroutines.withContext
 /** A saved screenshot of the user's own home or lock screen, ready to draw over a wallpaper. */
 data class ScreenOverlay(val file: File, val version: Long)
 
+/** What happened to a screenshot handed to [ScreenOverlayRepository.import]. */
+enum class ScreenImportResult {
+  SAVED,
+
+  /** Not saved: too little of it is black, so it was probably taken over a normal wallpaper. */
+  NOT_OVER_BLACK,
+}
+
 /**
  * The user's own home and lock screens, used instead of the generic mock so a layout can be fitted
  * around their real icons and widgets.
@@ -28,8 +36,12 @@ data class ScreenOverlay(val file: File, val version: Long)
 interface ScreenOverlayRepository {
   val overlays: StateFlow<Map<PhoneScreen, ScreenOverlay>>
 
-  /** Imports a screenshot taken over a black wallpaper; black becomes transparent. */
-  suspend fun import(screen: PhoneScreen, source: Uri)
+  /**
+   * Imports a screenshot taken over a black wallpaper; black becomes transparent. Unless
+   * [evenIfNotBlack], a screenshot that isn't mostly black is refused, since its wallpaper would
+   * cover the layout.
+   */
+  suspend fun import(screen: PhoneScreen, source: Uri, evenIfNotBlack: Boolean = false): ScreenImportResult
 
   suspend fun remove(screen: PhoneScreen)
 }
@@ -44,11 +56,12 @@ class FileScreenOverlayRepository(
   private val state = MutableStateFlow(scan())
   override val overlays: StateFlow<Map<PhoneScreen, ScreenOverlay>> = state.asStateFlow()
 
-  override suspend fun import(screen: PhoneScreen, source: Uri) {
+  override suspend fun import(screen: PhoneScreen, source: Uri, evenIfNotBlack: Boolean): ScreenImportResult {
     val file = fileFor(screen)
-    withContext(Dispatchers.IO) {
+    val saved = withContext(Dispatchers.IO) {
       val bitmap = decodeScaled(source) ?: error("Couldn't read that image")
       try {
+        if (!evenIfNotBlack && nearBlackShare(bitmap) < MIN_BLACK_SHARE) return@withContext false
         blackToTransparent(bitmap)
         dir.mkdirs()
         val tmp = File(dir, "${file.name}.tmp")
@@ -57,11 +70,14 @@ class FileScreenOverlayRepository(
           file.delete()
           tmp.renameTo(file)
         }
+        true
       } finally {
         bitmap.recycle()
       }
     }
+    if (!saved) return ScreenImportResult.NOT_OVER_BLACK
     state.update { it + (screen to ScreenOverlay(file, file.lastModified())) }
+    return ScreenImportResult.SAVED
   }
 
   override suspend fun remove(screen: PhoneScreen) {
@@ -99,6 +115,22 @@ class FileScreenOverlayRepository(
     return scaled.copy(Bitmap.Config.ARGB_8888, true).also { scaled.recycle() }
   }
 
+  /** Share of the screenshot that is (near) black, from every 4th pixel of every 4th row. */
+  private fun nearBlackShare(bitmap: Bitmap): Float {
+    val w = bitmap.width
+    val row = IntArray(w)
+    var black = 0
+    var total = 0
+    for (y in 0 until bitmap.height step 4) {
+      bitmap.getPixels(row, 0, w, 0, y, w, 1)
+      for (x in 0 until w step 4) {
+        total++
+        if (isNearBlack(row[x])) black++
+      }
+    }
+    return if (total == 0) 0f else black / total.toFloat()
+  }
+
   private fun blackToTransparent(bitmap: Bitmap) {
     val w = bitmap.width
     val row = IntArray(w)
@@ -110,6 +142,16 @@ class FileScreenOverlayRepository(
     bitmap.setHasAlpha(true)
   }
 }
+
+/**
+ * A screenshot over a black wallpaper is mostly black even with a full grid of apps and a widget
+ * or two; one over a photo or a colour almost never is.
+ */
+internal const val MIN_BLACK_SHARE = 0.5f
+
+/** Black, or close enough to it to allow for compression noise. */
+internal fun isNearBlack(argb: Int): Boolean =
+  ((argb shr 16) and 0xFF) <= 12 && ((argb shr 8) and 0xFF) <= 12 && (argb and 0xFF) <= 12
 
 /**
  * Turns one opaque pixel of a screenshot taken over black into a translucent one that looks the

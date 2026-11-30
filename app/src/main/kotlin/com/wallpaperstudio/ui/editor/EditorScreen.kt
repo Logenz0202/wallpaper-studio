@@ -40,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,6 +67,7 @@ import com.wallpaperstudio.core.model.PhoneScreen
 import com.wallpaperstudio.core.model.PhotoTransform
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.data.ScreenOverlay
+import com.wallpaperstudio.data.ScreenImportResult
 import com.wallpaperstudio.data.ScreenOverlayRepository
 import com.wallpaperstudio.domain.grid.GridLayout
 import com.wallpaperstudio.ui.canvas.WallpaperCanvas
@@ -108,19 +110,22 @@ fun EditorScreen(
   val picker =
     rememberFramePhotoPicker { frameId, uri -> viewModel.assignPhoto(frameId, uri.toString()) }
 
-  // Android 9 and older need storage permission to write to Pictures.
+  // Android 9 and older need storage permission to write to Pictures. The chosen background waits
+  // here while the permission dialog is up.
+  var pendingBackground by rememberSaveable { mutableLongStateOf(BackgroundSwatches.first().argb) }
   val storagePermission =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      if (granted) viewModel.export()
+      if (granted) viewModel.export(pendingBackground)
       else Toast.makeText(context, "Storage permission is needed to save the wallpaper", Toast.LENGTH_LONG).show()
     }
-  val startExport = {
+  val startExport = { background: Long ->
     val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
     val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
     if (legacy && ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+      pendingBackground = background
       storagePermission.launch(permission)
     } else {
-      viewModel.export()
+      viewModel.export(background)
     }
   }
   LaunchedEffect(exportState) {
@@ -168,16 +173,7 @@ fun EditorScreen(
           Toast.makeText(context, "Layout updated", Toast.LENGTH_SHORT).show()
         },
         overlays = overlays,
-        onImportScreen = { screen, uri ->
-          scope.launch {
-            try {
-              screenOverlays.import(screen, uri)
-              Toast.makeText(context, "Your ${screen.label.lowercase()} screen is set up", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-              Toast.makeText(context, "Couldn't use that screenshot", Toast.LENGTH_LONG).show()
-            }
-          }
-        },
+        onImportScreen = screenOverlays::import,
         onRemoveScreens = { scope.launch { PhoneScreen.entries.forEach { screenOverlays.remove(it) } } },
       )
   }
@@ -195,11 +191,11 @@ private fun EditorContent(
   onAdjustPhoto: (frameId: String, PhotoTransform) -> Unit,
   onResetPhoto: (frameId: String) -> Unit,
   onGridChange: ((GridSpec) -> GridSpec) -> Unit,
-  onExport: () -> Unit,
+  onExport: (background: Long) -> Unit,
   onSaveNew: (name: String) -> Unit,
   onUpdateSource: () -> Unit,
   overlays: Map<PhoneScreen, ScreenOverlay>,
-  onImportScreen: (PhoneScreen, Uri) -> Unit,
+  onImportScreen: suspend (PhoneScreen, Uri, evenIfNotBlack: Boolean) -> ScreenImportResult,
   onRemoveScreens: () -> Unit,
 ) {
   var mode by rememberSaveable { mutableStateOf(EditorMode.PHOTOS) }
@@ -215,6 +211,9 @@ private fun EditorContent(
   val requestBack = { if (unsavedLayout) confirmLeave = true else onBack() }
   BackHandler(enabled = unsavedLayout) { confirmLeave = true }
   var confirmEmptyExport by remember { mutableStateOf(false) }
+  // Background is picked in the export sheet, the last step; the editor itself stays black.
+  var showExportSheet by rememberSaveable { mutableStateOf(false) }
+  var exportBackground by rememberSaveable { mutableLongStateOf(BackgroundSwatches.first().argb) }
   val emptyFrames = project.frames.count { project.photoForFrame(it.id) == null }
   val grid = project.grid
   // Layout edits regenerate frames; keep only selected frames that still exist.
@@ -248,10 +247,7 @@ private fun EditorContent(
         shown = overlayScreen,
         mine = overlays.keys,
         onShow = { overlayScreen = it },
-        onImport = { screen, uri ->
-          overlayScreen = screen
-          onImportScreen(screen, uri)
-        },
+        onImport = onImportScreen,
         onRemoveMine = onRemoveScreens,
       )
       Spacer(Modifier.width(8.dp))
@@ -339,7 +335,7 @@ private fun EditorContent(
         ExportButton(
           exporting = exporting,
           enabled = project.photos.isNotEmpty(),
-          onClick = { if (emptyFrames > 0) confirmEmptyExport = true else onExport() },
+          onClick = { showExportSheet = true },
         )
       }
     }
@@ -401,6 +397,19 @@ private fun EditorContent(
     )
   }
 
+  if (showExportSheet) {
+    ExportSheet(
+      project = project,
+      background = exportBackground,
+      onBackgroundChange = { exportBackground = it },
+      onExport = {
+        showExportSheet = false
+        if (emptyFrames > 0) confirmEmptyExport = true else onExport(exportBackground)
+      },
+      onDismiss = { showExportSheet = false },
+    )
+  }
+
   if (confirmEmptyExport) {
     AlertDialog(
       onDismissRequest = { confirmEmptyExport = false },
@@ -411,7 +420,7 @@ private fun EditorContent(
         TextButton(
           onClick = {
             confirmEmptyExport = false
-            onExport()
+            onExport(exportBackground)
           }
         ) {
           Text("Export")

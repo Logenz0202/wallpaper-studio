@@ -98,15 +98,15 @@ class EditorViewModel(
     }
   }
 
-  /** Render at full screen resolution and save to the photo gallery. */
-  fun export() {
+  /** Render at full screen resolution on [background] (ARGB) and save to the photo gallery. */
+  fun export(background: Long) {
     if (_export.value is ExportState.Working) return
     _export.value = ExportState.Working
     viewModelScope.launch {
       _export.value =
         try {
           val project = repository.getProject(projectId).first() ?: error("Project not found")
-          ExportState.Done(exporter.export(project))
+          ExportState.Done(exporter.export(project, background))
         } catch (e: Exception) {
           ExportState.Failed(e.message ?: "Export failed")
         }

@@ -34,6 +34,15 @@ class BlackToTransparentTest {
   }
 
   @Test
+  fun nearBlack_allowsCompressionNoise_butNotDarkColours() {
+    assert(isNearBlack(0xFF000000.toInt()))
+    assert(isNearBlack(0xFF0A0C08.toInt())) // JPEG noise around black
+    assert(!isNearBlack(0xFF1E1B19.toInt())) // graphite
+    assert(!isNearBlack(0xFF00000F.toInt())) // very dark navy
+    assert(!isNearBlack(0xFF101010.toInt()))
+  }
+
+  @Test
   fun result_looksTheSameOverBlack() {
     for (color in listOf(0xFF804020, 0xFF3B8CF0, 0xFF101010, 0xFFE5486D, 0xFF7F7F7F)) {
       val original = color.toInt()

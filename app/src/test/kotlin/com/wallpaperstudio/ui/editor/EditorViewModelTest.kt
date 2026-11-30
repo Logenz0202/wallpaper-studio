@@ -33,7 +33,7 @@ class EditorViewModelTest {
 
   private suspend fun TestScope.editorFor(
     project: Project = LayoutTemplates.createProject("Cascade", LayoutTemplates.cascade),
-    exporter: WallpaperExporter = WallpaperExporter { error("not used") },
+    exporter: WallpaperExporter = WallpaperExporter { _, _ -> error("not used") },
   ): Pair<Project, EditorViewModel> {
     repo.saveProject(project)
     return project to EditorViewModel(project.id, repo, presets, exporter, CoroutineScope(Dispatchers.Main))
@@ -107,13 +107,29 @@ class EditorViewModelTest {
 
   @Test
   fun export_reportsFailures_andCanBeDismissed() = runTest {
-    val (_, viewModel) = editorFor(exporter = { error("disk full") })
+    val (_, viewModel) = editorFor(exporter = { _, _ -> error("disk full") })
 
-    viewModel.export()
+    viewModel.export(0xFF000000)
     assertEquals(ExportState.Failed("disk full"), viewModel.exportState.value)
 
     viewModel.dismissExportResult()
     assertEquals(ExportState.Idle, viewModel.exportState.value)
+  }
+
+  @Test
+  fun export_usesTheChosenBackground_withoutChangingTheProject() = runTest {
+    var exportedOn: Long? = null
+    val (original, viewModel) =
+      editorFor(exporter = { _, background ->
+        exportedOn = background
+        android.net.Uri.EMPTY
+      })
+
+    viewModel.export(0xFF9CAF88)
+
+    assertEquals(0xFF9CAF88, exportedOn)
+    // Editing stays on black: the colour belongs to the export, not the project.
+    assertEquals(original.canvasSpec, repo.getProject(original.id).first()!!.canvasSpec)
   }
 
   @Test

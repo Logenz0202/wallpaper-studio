@@ -48,4 +48,24 @@ class PhotoFramingTest {
     assertEquals(2f, t.scale, eps)
     assertEquals(-0.4f, t.panOffsetX, eps) // photo centre moved 40px left
   }
+
+  // Regression: when the photo exactly covers one side, rounding could make the allowed pan a tiny
+  // negative number (around -3E-8), and coerceIn threw "Cannot coerce value to an empty range".
+  @Test
+  fun photoThatExactlyFitsOneSide_neverGivesAnEmptyPanRange() {
+    for (cw in 100..1200 step 7) {
+      for (ch in 150..2400 step 13) {
+        for (iw in listOf(397, 640, 1013, 1500, 3999)) {
+          val cellW = cw + 0.37f
+          val cellH = ch + 0.61f
+          // Same aspect as the cell, as after the exporter loads a downscaled copy.
+          val imgW = iw.toFloat()
+          val imgH = imgW * cellH / cellW
+          val t = PhotoFraming.clamp(PhotoTransform("x", panOffsetX = 0.2f, panOffsetY = -0.2f), cellW, cellH, imgW, imgH)
+          assertEquals(0f, t.panOffsetX, eps)
+          assertEquals(0f, t.panOffsetY, eps)
+        }
+      }
+    }
+  }
 }
