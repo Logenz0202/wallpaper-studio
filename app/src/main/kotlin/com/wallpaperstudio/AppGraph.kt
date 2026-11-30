@@ -4,6 +4,7 @@ import android.content.Context
 import com.wallpaperstudio.core.export.GalleryWallpaperExporter
 import com.wallpaperstudio.core.export.WallpaperExporter
 import com.wallpaperstudio.core.model.CanvasSpec
+import com.wallpaperstudio.data.ExportPreferences
 import com.wallpaperstudio.data.FilePresetRepository
 import com.wallpaperstudio.data.FileScreenOverlayRepository
 import com.wallpaperstudio.data.InMemoryProjectRepository
@@ -31,6 +32,10 @@ object AppGraph {
   val projectRepository: ProjectRepository by lazy { InMemoryProjectRepository() }
 
   val exporter: WallpaperExporter by lazy { GalleryWallpaperExporter(appContext) }
+
+  val exportPreferences: ExportPreferences by lazy {
+    ExportPreferences(appContext.getSharedPreferences("export", Context.MODE_PRIVATE))
+  }
 
   /** For work that must outlive a screen, e.g. discarding a closed editor's working copy. */
   val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

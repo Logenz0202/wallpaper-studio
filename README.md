@@ -27,7 +27,9 @@ an editable grid you can reshape and save as your own.
   of the phone the app runs on, so an exported wallpaper fits with nothing to scroll or crop.
 - **Export:** pick a background colour as the last step (it fills the gaps, margins and any empty
   frames; editing always happens on black), then it renders a JPEG at full resolution to
-  `Pictures/Wallpaper Studio`.
+  `Pictures/Wallpaper Studio`. On phones whose home screen enlarges the wallpaper (stock Android
+  zooms it 10% so it can zoom out behind the app drawer), the export is shrunk to match, so the
+  home screen looks exactly like the editor. This can be switched off in the export sheet.
 
 ### Privacy by design
 

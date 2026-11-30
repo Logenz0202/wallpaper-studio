@@ -30,13 +30,24 @@ import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Choices made in the export sheet, the last step; editing always happens on black at 1:1. */
+data class ExportOptions(
+  /** ARGB fill for everything that isn't a photo: the gaps, margins and any empty frames. */
+  val background: Long = 0xFF000000,
+  /**
+   * The home screen's wallpaper zoom to undo (1 = none). The design is shrunk by this much around
+   * the centre, so once the home screen enlarges it again it looks exactly as edited.
+   */
+  val homeZoom: Float = 1f,
+)
+
+/** How much the design is scaled in the exported image to cancel the home screen's zoom. */
+internal fun designScale(homeZoom: Float): Float = 1f / homeZoom.coerceAtLeast(1f)
+
 /** Turns a finished project into a wallpaper image in the user's photo gallery. */
 fun interface WallpaperExporter {
-  /**
-   * Returns the saved image's uri. [background] (ARGB) fills everything that isn't a photo: the
-   * gaps, margins and any empty frames. It's picked at export; editing always happens on black.
-   */
-  suspend fun export(project: Project, background: Long): Uri
+  /** Returns the saved image's uri. */
+  suspend fun export(project: Project, options: ExportOptions): Uri
 }
 
 /**
@@ -46,8 +57,8 @@ fun interface WallpaperExporter {
  */
 class GalleryWallpaperExporter(private val context: Context) : WallpaperExporter {
 
-  override suspend fun export(project: Project, background: Long): Uri {
-    val bitmap = render(project, background)
+  override suspend fun export(project: Project, options: ExportOptions): Uri {
+    val bitmap = render(project, options)
     try {
       return withContext(Dispatchers.IO) { save(bitmap) }
     } finally {
@@ -55,13 +66,17 @@ class GalleryWallpaperExporter(private val context: Context) : WallpaperExporter
     }
   }
 
-  suspend fun render(project: Project, background: Long): Bitmap {
+  suspend fun render(project: Project, options: ExportOptions): Bitmap {
     val spec = project.canvasSpec
     val width = spec.width
     val height = spec.height
     val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
-    canvas.drawColor(background.toInt())
+    canvas.drawColor(options.background.toInt())
+    // Shrink the whole design around the centre to undo the home screen's zoom; the background
+    // fills the wider border this leaves.
+    val scale = designScale(options.homeZoom)
+    canvas.scale(scale, scale, width / 2f, height / 2f)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     for (frame in project.frames.sortedBy { it.zIndex }) {

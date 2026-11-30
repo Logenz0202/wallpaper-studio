@@ -1,6 +1,7 @@
 package com.wallpaperstudio.ui.editor
 
 import androidx.lifecycle.ViewModel
+import com.wallpaperstudio.core.export.ExportOptions
 import com.wallpaperstudio.core.export.WallpaperExporter
 import com.wallpaperstudio.core.model.OffsetAxis
 import com.wallpaperstudio.core.model.Project
@@ -109,7 +110,7 @@ class EditorViewModelTest {
   fun export_reportsFailures_andCanBeDismissed() = runTest {
     val (_, viewModel) = editorFor(exporter = { _, _ -> error("disk full") })
 
-    viewModel.export(0xFF000000)
+    viewModel.export(ExportOptions())
     assertEquals(ExportState.Failed("disk full"), viewModel.exportState.value)
 
     viewModel.dismissExportResult()
@@ -120,12 +121,12 @@ class EditorViewModelTest {
   fun export_usesTheChosenBackground_withoutChangingTheProject() = runTest {
     var exportedOn: Long? = null
     val (original, viewModel) =
-      editorFor(exporter = { _, background ->
-        exportedOn = background
+      editorFor(exporter = { _, options ->
+        exportedOn = options.background
         android.net.Uri.EMPTY
       })
 
-    viewModel.export(0xFF9CAF88)
+    viewModel.export(ExportOptions(background = 0xFF9CAF88))
 
     assertEquals(0xFF9CAF88, exportedOn)
     // Editing stays on black: the colour belongs to the export, not the project.

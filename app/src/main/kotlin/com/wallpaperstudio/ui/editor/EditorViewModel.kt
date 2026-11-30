@@ -3,6 +3,7 @@ package com.wallpaperstudio.ui.editor
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wallpaperstudio.core.export.ExportOptions
 import com.wallpaperstudio.core.export.WallpaperExporter
 import com.wallpaperstudio.core.model.GridPreset
 import com.wallpaperstudio.core.model.GridSpec
@@ -98,15 +99,15 @@ class EditorViewModel(
     }
   }
 
-  /** Render at full screen resolution on [background] (ARGB) and save to the photo gallery. */
-  fun export(background: Long) {
+  /** Render at full screen resolution with the export sheet's [options] and save to the photo gallery. */
+  fun export(options: ExportOptions) {
     if (_export.value is ExportState.Working) return
     _export.value = ExportState.Working
     viewModelScope.launch {
       _export.value =
         try {
           val project = repository.getProject(projectId).first() ?: error("Project not found")
-          ExportState.Done(exporter.export(project, background))
+          ExportState.Done(exporter.export(project, options))
         } catch (e: Exception) {
           ExportState.Failed(e.message ?: "Export failed")
         }

@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -32,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.ui.canvas.WallpaperCanvas
 import com.wallpaperstudio.ui.theme.filledButtonBorder
+import kotlin.math.roundToInt
 
 /** A background colour offered at export. */
 data class BackgroundSwatch(val name: String, val argb: Long)
@@ -66,6 +70,10 @@ fun ExportSheet(
   project: Project,
   background: Long,
   onBackgroundChange: (Long) -> Unit,
+  /** This phone's home-screen wallpaper zoom; the switch below only shows when there is one. */
+  homeZoom: Float,
+  matchHomeZoom: Boolean,
+  onMatchHomeZoomChange: (Boolean) -> Unit,
   onExport: () -> Unit,
   onDismiss: () -> Unit,
 ) {
@@ -110,11 +118,39 @@ fun ExportSheet(
           )
         }
       }
+      if (homeZoom > 1.001f) {
+        HomeZoomSwitch(homeZoom, matchHomeZoom, onMatchHomeZoomChange)
+      }
       Spacer(Modifier.height(4.dp))
       Button(onClick = onExport, border = filledButtonBorder(), modifier = Modifier.fillMaxWidth()) {
         Text("Export wallpaper")
       }
     }
+  }
+}
+
+@Composable
+private fun HomeZoomSwitch(homeZoom: Float, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+  val percent = ((homeZoom - 1f) * 100).roundToInt()
+  Row(
+    modifier = Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text("Match home screen zoom", style = MaterialTheme.typography.bodyLarge)
+      Text(
+        "This phone shows the home-screen wallpaper $percent% larger. The export is shrunk to " +
+          "match, so it looks exactly like this. Turn off if your sides look too wide.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    Switch(
+      checked = checked,
+      onCheckedChange = null, // the whole row toggles
+      colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
+    )
   }
 }
 

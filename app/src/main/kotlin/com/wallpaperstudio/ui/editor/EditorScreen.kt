@@ -67,6 +67,8 @@ import com.wallpaperstudio.core.model.PhoneScreen
 import com.wallpaperstudio.core.model.PhotoTransform
 import com.wallpaperstudio.core.model.Project
 import com.wallpaperstudio.data.ScreenOverlay
+import com.wallpaperstudio.core.export.ExportOptions
+import com.wallpaperstudio.data.ExportPreferences
 import com.wallpaperstudio.data.ScreenImportResult
 import com.wallpaperstudio.data.ScreenOverlayRepository
 import com.wallpaperstudio.domain.grid.GridLayout
@@ -100,6 +102,7 @@ fun EditorScreen(
       )
     },
   screenOverlays: ScreenOverlayRepository = AppGraph.screenOverlayRepository,
+  exportPreferences: ExportPreferences = AppGraph.exportPreferences,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val overlays by screenOverlays.overlays.collectAsStateWithLifecycle()
@@ -111,21 +114,21 @@ fun EditorScreen(
     rememberFramePhotoPicker { frameId, uri -> viewModel.assignPhoto(frameId, uri.toString()) }
 
   // Android 9 and older need storage permission to write to Pictures. The chosen background waits
-  // here while the permission dialog is up.
+  // here while the permission dialog is up (those versions have no home-screen zoom to undo).
   var pendingBackground by rememberSaveable { mutableLongStateOf(BackgroundSwatches.first().argb) }
   val storagePermission =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      if (granted) viewModel.export(pendingBackground)
+      if (granted) viewModel.export(ExportOptions(background = pendingBackground))
       else Toast.makeText(context, "Storage permission is needed to save the wallpaper", Toast.LENGTH_LONG).show()
     }
-  val startExport = { background: Long ->
+  val startExport = { options: ExportOptions ->
     val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
     val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
     if (legacy && ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
-      pendingBackground = background
+      pendingBackground = options.background
       storagePermission.launch(permission)
     } else {
-      viewModel.export(background)
+      viewModel.export(options)
     }
   }
   LaunchedEffect(exportState) {
@@ -175,6 +178,7 @@ fun EditorScreen(
         overlays = overlays,
         onImportScreen = screenOverlays::import,
         onRemoveScreens = { scope.launch { PhoneScreen.entries.forEach { screenOverlays.remove(it) } } },
+        exportPreferences = exportPreferences,
       )
   }
 }
@@ -191,12 +195,13 @@ private fun EditorContent(
   onAdjustPhoto: (frameId: String, PhotoTransform) -> Unit,
   onResetPhoto: (frameId: String) -> Unit,
   onGridChange: ((GridSpec) -> GridSpec) -> Unit,
-  onExport: (background: Long) -> Unit,
+  onExport: (ExportOptions) -> Unit,
   onSaveNew: (name: String) -> Unit,
   onUpdateSource: () -> Unit,
   overlays: Map<PhoneScreen, ScreenOverlay>,
   onImportScreen: suspend (PhoneScreen, Uri, evenIfNotBlack: Boolean) -> ScreenImportResult,
   onRemoveScreens: () -> Unit,
+  exportPreferences: ExportPreferences,
 ) {
   var mode by rememberSaveable { mutableStateOf(EditorMode.PHOTOS) }
   var tab by rememberSaveable { mutableStateOf(LayoutTab.GRID) }
@@ -214,6 +219,9 @@ private fun EditorContent(
   // Background is picked in the export sheet, the last step; the editor itself stays black.
   var showExportSheet by rememberSaveable { mutableStateOf(false) }
   var exportBackground by rememberSaveable { mutableLongStateOf(BackgroundSwatches.first().argb) }
+  var matchHomeZoom by remember { mutableStateOf(exportPreferences.matchHomeZoom) }
+  val homeZoom = project.canvasSpec.homeZoom
+  val exportOptions = ExportOptions(background = exportBackground, homeZoom = if (matchHomeZoom) homeZoom else 1f)
   val emptyFrames = project.frames.count { project.photoForFrame(it.id) == null }
   val grid = project.grid
   // Layout edits regenerate frames; keep only selected frames that still exist.
@@ -402,9 +410,15 @@ private fun EditorContent(
       project = project,
       background = exportBackground,
       onBackgroundChange = { exportBackground = it },
+      homeZoom = homeZoom,
+      matchHomeZoom = matchHomeZoom,
+      onMatchHomeZoomChange = {
+        matchHomeZoom = it
+        exportPreferences.matchHomeZoom = it
+      },
       onExport = {
         showExportSheet = false
-        if (emptyFrames > 0) confirmEmptyExport = true else onExport(exportBackground)
+        if (emptyFrames > 0) confirmEmptyExport = true else onExport(exportOptions)
       },
       onDismiss = { showExportSheet = false },
     )
@@ -420,7 +434,7 @@ private fun EditorContent(
         TextButton(
           onClick = {
             confirmEmptyExport = false
-            onExport(exportBackground)
+            onExport(exportOptions)
           }
         ) {
           Text("Export")
